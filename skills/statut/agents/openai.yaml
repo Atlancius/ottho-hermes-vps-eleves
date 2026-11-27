@@ -1,0 +1,6 @@
+interface:
+  display_name: "Ottho Hermes VPS : statut"
+  short_description: "Où en est l'installation, sans rien modifier"
+  default_prompt: "Utilise $statut pour me dire où en est mon installation Hermes."
+policy:
+  allow_implicit_invocation: true

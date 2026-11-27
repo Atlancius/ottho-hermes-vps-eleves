@@ -1,0 +1,35 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "ottho-hermes-vps",
+  "version": "1.3.0",
+  "description": "Parcours guidé Ottho : installe sur ton VPS (Hostinger ou autre) une organisation d'agents Hermes Maître → cadres → équipe sur Telegram, sécurisée, vérifiée, avec Paperclip en option et l'interface Cockpit Hermes.",
+  "author": {
+    "name": "Jeff Martini",
+    "url": "https://github.com/Atlancius/ottho-hermes-vps-eleves"
+  },
+  "homepage": "https://github.com/Atlancius/ottho-hermes-vps-eleves",
+  "keywords": [
+    "ottho",
+    "hermes-agent",
+    "vps",
+    "hostinger",
+    "telegram",
+    "paperclip",
+    "docker",
+    "traefik",
+    "securite"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Ottho Hermes VPS",
+        "shortDescription": "Ton équipe d'agents Hermes sur ton VPS",
+        "longDescription": "Parcours guidé en 8 étapes, lancé depuis ton ordinateur (le VPS est joint en SSH) ou directement sur le serveur : analyse, cellules Docker Hermes, organisation Maître → cadres → équipe, bots Telegram, déploiement, sécurité (Traefik, pare-feu, fail2ban, SSH), Paperclip en option, vérification réelle et interface Cockpit Hermes. L'agent attend ta décision avant chaque action ; tes secrets, tu les tapes toi-même dans ton terminal.",
+        "developerName": "Jeff Martini",
+        "category": "Developer Tools",
+        "capabilities": [],
+        "defaultPrompt": "Installe mon équipe d'agents Hermes sur mon VPS."
+      }
+    }
+  }
+}

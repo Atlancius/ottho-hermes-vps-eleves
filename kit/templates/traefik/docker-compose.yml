@@ -1,0 +1,56 @@
+# Traefik installé par le kit Ottho Hermes VPS (même convention que le Traefik du catalogue Hostinger :
+# réseau hôte, entrées web/websecure, résolveur "letsencrypt"). Version épinglée, tableau de bord fermé,
+# santé sur la boucle locale uniquement, journal d'accès JSON (lu par fail2ban), options TLS par fichier.
+services:
+  traefik:
+    image: traefik:@@TRAEFIK_VERSION@@
+    restart: unless-stopped
+    network_mode: host
+    command:
+      - --api.dashboard=false
+      - --api.insecure=false
+      - --ping=true
+      - --entrypoints.traefik.address=127.0.0.1:8080
+      - --log.level=INFO
+      - --accesslog=true
+      - --accesslog.filepath=/var/log/traefik/access.log
+      - --accesslog.format=json
+      - --accesslog.fields.headers.defaultmode=drop
+      - --providers.docker=true
+      - --providers.docker.exposedbydefault=false
+      - --providers.file.directory=/etc/traefik/dynamic
+      - --providers.file.watch=true
+      - --entrypoints.web.address=:80
+      - --entrypoints.websecure.address=:443
+      # En-têtes « alias » (X_Auth_User ≈ X-Auth-User) supprimés : pas d'usurpation d'en-tête vers les applications.
+      - --entrypoints.traefik.http.aliasheadersstrategy=delete
+      - --entrypoints.web.http.aliasheadersstrategy=delete
+      - --entrypoints.websecure.http.aliasheadersstrategy=delete
+      - --entrypoints.websecure.http.encodedcharacters.allowencodednullcharacter=false
+      - --entrypoints.websecure.http.encodedcharacters.allowencodedbackslash=false
+      - --entrypoints.web.http.redirections.entrypoint.to=websecure
+      - --entrypoints.web.http.redirections.entrypoint.scheme=https
+      - --certificatesresolvers.letsencrypt.acme.httpchallenge=true
+      - --certificatesresolvers.letsencrypt.acme.httpchallenge.entrypoint=web
+      - --certificatesresolvers.letsencrypt.acme.email=${ACME_EMAIL}
+      - --certificatesresolvers.letsencrypt.acme.storage=/letsencrypt/acme.json
+    volumes:
+      - traefik-letsencrypt:/letsencrypt
+      - ./dynamic:/etc/traefik/dynamic:ro
+      - /var/log/traefik:/var/log/traefik
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    healthcheck:
+      test: ["CMD", "traefik", "healthcheck", "--ping"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+volumes:
+  traefik-letsencrypt:

@@ -1,0 +1,6 @@
+interface:
+  display_name: "Ottho Hermes VPS : dépannage"
+  short_description: "Diagnostiquer et corriger une erreur du parcours"
+  default_prompt: "Utilise $depannage : une étape de l'installation Hermes a échoué."
+policy:
+  allow_implicit_invocation: true

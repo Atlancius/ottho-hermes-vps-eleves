@@ -1,0 +1,53 @@
+---
+name: securite
+description: Phase 5 du parcours Ottho Hermes VPS - durcit le serveur sans risque de blocage - Traefik épinglé et journalisé avec TLS strict, pare-feu UFW (et pare-feu Hostinger en option), fail2ban, SSH par clé uniquement, mises à jour de sécurité automatiques, réglages noyau, audit des conteneurs. Déclencheurs - sécuriser mon VPS, traefik, pare-feu, phase 5.
+---
+
+# Phase 5 — Sécurité
+
+Règles : [regles.md](../../references/regles.md). Prérequis : phase 4 faite. Commandes : `bash .ottho-hermes/vps` (`vps.sh`).
+
+## 1. Simulation d'abord
+
+`vps.sh run security --dry-run` puis résume, partie par partie, ce qui va changer et ce qui peut couper :
+
+| Partie | Effet | Coupure possible |
+|---|---|---|
+| `traefik` | version épinglée, journal d'accès JSON, santé locale, TLS ≥ 1.2 strict, en-têtes de sécurité ; installé si absent | Traefik relancé : quelques secondes sans HTTPS |
+| `ufw` | entrant refusé sauf SSH, 80, 443 (la règle SSH est posée **avant** l'activation) | non |
+| `fail2ban` | bannit les IP qui échouent en SSH et sur les connexions des sites du kit | non |
+| `ssh` | connexion par clé uniquement | non, si une clé fonctionne (contrôle ci-dessous) |
+| `updates` | mises à jour de sécurité quotidiennes | non |
+| `sysctl` | réglages réseau du noyau | non |
+| `docker` | audit : conteneur privilégié, socket Docker monté, ports publiés | non (constat) |
+| `hostinger` | pare-feu hPanel, facultatif | non |
+
+Domaine personnel (hors Hostinger) : vérifie avant tout que chaque sous-domaine pointe vers le serveur (`nslookup <sous-domaine>` ou `dig +short`), sinon les certificats échoueront.
+
+## 2. Appliquer
+
+Après accord : `vps.sh run security --restart-traefik`. Ajoute `--admin-ip <son IP publique>` si elle a une IP fixe (jamais bannie).
+
+Le kit ouvre au pare-feu **tous** les ports SSH réellement utilisés (configuration, `ssh.socket`, connexion en cours). S'il trouve d'autres services qui écoutent sur Internet (panneau d'administration, application installée à la main…), il s'arrête sans rien modifier et les liste : demande-lui pour chacun s'il doit rester joignable, puis relance avec `--allow-port <n>` (un par port à garder) ou `--close-others` (les fermer).
+
+Un Traefik existant que le kit ne sait pas adapter sans risque (configuration par fichier statique, commande sous forme de texte) est laissé intact : le script s'arrête et explique ; l'adaptation se fait alors à la main, avec elle.
+
+Ports publiés directement par Docker signalés : ils échappent à UFW. Explique lequel et propose de retirer la section `ports` du service (accès par Traefik en HTTPS), avec sauvegarde, seulement s'il appartient à un projet qu'elle veut garder fermé. Ne touche pas un service qu'elle ne connaît pas sans son accord.
+
+## 3. SSH par clé uniquement (sans se bloquer)
+
+1. Vérifie qu'une connexion par clé marche **maintenant** : `vps.sh check` (sans mot de passe) en mode SSH ; en mode local, demande-lui de tester `ssh <hôte> true` depuis son ordinateur.
+2. Préviens : après ce réglage, plus de connexion par mot de passe. Le terminal du navigateur hPanel (Hostinger) reste un accès de secours.
+3. Après accord : `vps.sh run security --only ssh --ssh-keys-ok`, puis reteste immédiatement `vps.sh check`. Échec : `sudo rm /etc/ssh/sshd_config.d/10-ottho-hermes.conf && sudo systemctl reload ssh` depuis la session encore ouverte ou la console hPanel.
+
+## 4. Pare-feu Hostinger (facultatif, Hostinger seulement)
+
+Explique l'intérêt (filtrage en amont, y compris des ports Docker). Si oui : jeton API créé dans hPanel → Profil → API, saisi par elle (`vps.sh cmd secret hostinger`), puis `vps.sh run security --only hostinger`. Attends 2 minutes et reteste `vps.sh check`.
+
+## 5. Contrôle
+
+`vps.sh run verify` : sections pare-feu, fail2ban, ssh, mises à jour, traefik sans ✘. Les ✘ restants : applique la correction affichée ou `ottho-hermes-vps:depannage`.
+
+## 6. Enregistrer
+
+`done += ["securite"]`, `phase = 6`, `choices.security` (SSH clé seule oui/non, pare-feu Hostinger oui/non, IP d'admin).

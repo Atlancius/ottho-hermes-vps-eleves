@@ -1,0 +1,6 @@
+interface:
+  display_name: "Phase 6 : Paperclip"
+  short_description: "Installer Paperclip derrière HTTPS (option)"
+  default_prompt: "Utilise $paperclip pour installer Paperclip."
+policy:
+  allow_implicit_invocation: false

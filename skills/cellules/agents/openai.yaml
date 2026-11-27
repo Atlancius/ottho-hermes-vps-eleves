@@ -1,0 +1,6 @@
+interface:
+  display_name: "Phase 2 : cellules"
+  short_description: "Choisir les conteneurs Hermes selon ton serveur"
+  default_prompt: "Utilise $cellules pour choisir mes cellules Hermes."
+policy:
+  allow_implicit_invocation: false

@@ -1,0 +1,10 @@
+# Réseau interne entre cellules (sans sortie Internet) : dialogue `hermes peer` maître <-> cadres.
+# Ajouté seulement quand l'organisation place un cadre dans une autre cellule que le maître.
+services:
+  hermes:
+    networks:
+      agent-bus: {}
+networks:
+  agent-bus:
+    name: @@AGENT_BUS_NETWORK@@
+    external: true

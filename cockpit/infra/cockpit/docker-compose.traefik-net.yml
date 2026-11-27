@@ -1,0 +1,13 @@
+# Variante : Traefik sur un réseau Docker (pas en mode hôte). À utiliser quand COCKPIT_TRAEFIK_NETWORK est défini :
+#   docker compose -f docker-compose.yml -f docker-compose.traefik-net.yml up -d
+# Le gateway rejoint aussi ce réseau externe, et Traefik l'y joint.
+services:
+  gateway:
+    networks:
+      traefik: {}
+    labels:
+      traefik.docker.network: ${COCKPIT_TRAEFIK_NETWORK:?COCKPIT_TRAEFIK_NETWORK manquant}
+networks:
+  traefik:
+    name: ${COCKPIT_TRAEFIK_NETWORK:?COCKPIT_TRAEFIK_NETWORK manquant}
+    external: true

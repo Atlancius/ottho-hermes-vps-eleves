@@ -1,0 +1,50 @@
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+auth.json
+secrets/
+
+# Dépendances et builds
+node_modules/
+dist/
+build/
+.vite/
+*.tsbuildinfo
+
+# Données locales
+*.sqlite
+*.sqlite-journal
+*.db
+*.db-wal
+*.db-shm
+
+# Preuves brutes non assainies (seules les versions assainies sont versionnées)
+docs/preuves/**/raw/
+
+# Divers
+.DS_Store
+Thumbs.db
+*.log
+
+# Sources lourdes des modèles 3D (les versions optimisées sont dans apps/web/public/models)
+assets-src/robots-glb/*.glb
+assets-src/robots-glb/work/
+assets-src/robots-glb/*.log
+
+# Base locale du gateway (dev)
+apps/gateway/data/
+*.sqlite
+*.sqlite-*
+
+# Déploiement local du cockpit (compose)
+infra/cockpit/data/
+infra/cockpit/secrets/
+
+# Données locales et caches
+data/
+__pycache__/
+*.pyc

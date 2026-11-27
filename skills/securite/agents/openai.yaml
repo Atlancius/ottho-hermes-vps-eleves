@@ -1,0 +1,6 @@
+interface:
+  display_name: "Phase 5 : sécurité"
+  short_description: "Traefik, pare-feu, fail2ban, SSH, mises à jour"
+  default_prompt: "Utilise $securite pour sécuriser mon VPS."
+policy:
+  allow_implicit_invocation: false

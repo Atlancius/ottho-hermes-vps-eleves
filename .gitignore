@@ -1,0 +1,16 @@
+# État et plan locaux d'un apprenant (jamais versionnés)
+.ottho-hermes/
+# Builds et dépendances du cockpit
+node_modules/
+cockpit/apps/web/dist/
+*.sqlite
+*.sqlite-*
+__pycache__/
+*.pyc
+# Secrets : jamais dans le dépôt
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+/dist/

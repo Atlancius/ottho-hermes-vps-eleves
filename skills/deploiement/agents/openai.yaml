@@ -1,0 +1,6 @@
+interface:
+  display_name: "Phase 4 : déploiement"
+  short_description: "Cellules, agents, garde-fous et bots Telegram"
+  default_prompt: "Utilise $deploiement pour déployer mes agents."
+policy:
+  allow_implicit_invocation: false

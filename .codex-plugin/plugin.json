@@ -1,0 +1,29 @@
+{
+  "name": "ottho-hermes-vps",
+  "version": "1.3.0",
+  "description": "Parcours guidé Ottho : installe sur ton VPS (Hostinger ou autre) une organisation d'agents Hermes Maître → cadres → équipe sur Telegram, sécurisée, vérifiée, avec Paperclip en option et l'interface Cockpit Hermes.",
+  "author": {
+    "name": "Jeff Martini",
+    "url": "https://github.com/Atlancius/ottho-hermes-vps-eleves"
+  },
+  "homepage": "https://github.com/Atlancius/ottho-hermes-vps-eleves",
+  "keywords": ["ottho", "hermes-agent", "vps", "hostinger", "telegram", "paperclip", "docker", "traefik", "securite"],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Ottho Hermes VPS",
+    "shortDescription": "Ton équipe d'agents Hermes sur ton VPS, pas à pas.",
+    "longDescription": "Parcours guidé en 8 phases : analyse du serveur (en SSH ou directement sur le VPS), cellules Docker Hermes, organisation Maître → cadres → équipe, bots Telegram, déploiement, sécurité (Traefik, pare-feu, fail2ban, SSH), Paperclip en option, vérification complète et interface Cockpit Hermes. Chaque étape est expliquée et validée avant d'être lancée.",
+    "developerName": "Jeff Martini",
+    "category": "Productivity",
+    "capabilities": ["Read", "Write"],
+    "websiteURL": "https://github.com/Atlancius/ottho-hermes-vps-eleves",
+    "defaultPrompt": [
+      "Installe mon équipe d'agents Hermes sur mon VPS.",
+      "Reprends l'installation Hermes où je l'ai laissée.",
+      "Où en est mon installation Hermes ?"
+    ],
+    "brandColor": "#8B7CF6",
+    "logo": "./assets/logo.png",
+    "screenshots": ["./assets/cover.png"]
+  }
+}

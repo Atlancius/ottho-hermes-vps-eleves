@@ -1,0 +1,264 @@
+/*
+ * Cockpit Hermes — jetons du système de design.
+ * Nuit de pétrole profond, verre bleu-vert, laiton des ailes d'Hermès.
+ * Les couleurs de cellule (ADMIN ivoire, BUSINESS corail, PERSO turquoise, MAIL ardoise)
+ * et la palette Feutrine de Paperclip sont fixées par l'identité : ne jamais les modifier.
+ *
+ * Sombre par défaut ; clair via data-theme="light" ou prefers-color-scheme sans choix explicite.
+ * Les anciennes variables (--bg, --surface, --border, --text, --text-2…) restent définies :
+ * le QG 3D lit --bg (hexadécimal obligatoire).
+ */
+
+:root {
+  color-scheme: dark;
+
+  /* --- Fond et verre ------------------------------------------------------ */
+  --night: #040b0f;
+  --night-2: #071319;
+  --night-3: #0a1a21;
+  --glass: rgb(12 27 34 / 0.62);
+  --glass-strong: rgb(14 31 39 / 0.86);
+  --glass-hi: rgb(20 42 52 / 0.7);
+  --solid: #0b181e;
+  --solid-2: #102229;
+  --solid-3: #16303a;
+  --line: rgb(146 196 208 / 0.12);
+  --line-strong: rgb(146 196 208 / 0.24);
+  --line-faint: rgb(146 196 208 / 0.07);
+
+  /* --- Encre -------------------------------------------------------------- */
+  --ink: #e9f1f0;
+  --ink-2: #9cb1b5;
+  --ink-3: #66797e;
+  --ink-inverse: #071116;
+
+  /* --- Primaire : laiton (ailes d'Hermès) et accent champagne ------------- */
+  --brass: #e4be70;
+  --brass-hi: #f1d395;
+  --brass-ink: #1b1306;
+  --brass-text: #ecc97f;
+  --brass-soft: rgb(228 190 112 / 0.14);
+  --brass-line: rgb(228 190 112 / 0.32);
+  --champagne: #d8c29a;
+  --mercury: #9fd7df;
+
+  /* --- États ---------------------------------------------------------------- */
+  --ok: #6fd49a;
+  --warn: #f2a541;
+  --error: #f26b5e;
+  --unknown: #7c8f94;
+  --ok-soft: rgb(111 212 154 / 0.13);
+  --warn-soft: rgb(242 165 65 / 0.14);
+  --error-soft: rgb(242 107 94 / 0.14);
+  --unknown-soft: rgb(124 143 148 / 0.14);
+
+  /* États d'agent (mêmes teintes que le QG 3D) */
+  --st-working: #7fe3e0;
+  --st-idle: #9ad3a0;
+  --st-sleeping: #6f7d82;
+  --st-error: #f26b5e;
+  --st-unknown: #8b9599;
+
+  /* --- Cellules (identité, ne pas modifier) ------------------------------- */
+  --admin: #f2e5cf;
+  --business: #e98569;
+  --perso: #80c9c5;
+  --mail: #7c8aa0;
+  --admin-ink: #f2e5cf;
+  --business-ink: #f3a08a;
+  --perso-ink: #9fdcd8;
+  --mail-ink: #aebad0;
+
+  /* Paperclip — palette Feutrine */
+  --sauge: #858d72;
+  --terre: #bc784f;
+  --lavande: #a295b1;
+  --paperclip-ink: #b8c09f;
+
+  /* --- Typographie -------------------------------------------------------- */
+  --font-display: "Funnel Display Variable", "Funnel Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-text: "Funnel Sans Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "Martian Mono Variable", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+
+  --fs-hero: clamp(38px, 5.2vw, 60px);
+  --fs-h1: clamp(30px, 3.6vw, 44px);
+  --fs-h2: clamp(22px, 2.2vw, 28px);
+  --fs-h3: 18px;
+  --fs-body: 15px;
+  --fs-small: 13px;
+  --fs-micro: 10px;
+
+  /* --- Formes ------------------------------------------------------------- */
+  --r-xl: 22px; /* grandes cartes, scène */
+  --r-lg: 20px; /* cartes */
+  --r-md: 14px; /* champs, lignes, boutons larges */
+  --r-sm: 10px; /* petits éléments */
+  --r-pill: 999px;
+
+  --shadow-1: 0 1px 0 rgb(255 255 255 / 0.035) inset, 0 12px 32px -18px rgb(0 0 0 / 0.7);
+  --shadow-2: 0 1px 0 rgb(255 255 255 / 0.05) inset, 0 30px 60px -30px rgb(0 0 0 / 0.85);
+  --glow-brass: 0 0 0 1px rgb(228 190 112 / 0.35), 0 10px 30px -10px rgb(228 190 112 / 0.45);
+  --focus: #f1d395;
+
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --t-fast: 140ms;
+  --t-med: 240ms;
+
+  /* --- Mise en page ------------------------------------------------------- */
+  --topbar-h: 60px;
+  --sidebar-w: 256px;
+  --gutter: 32px;
+  --content-max: 1240px;
+
+  /* --- Fond de page (halo du QG) ----------------------------------------- */
+  --page-halo: radial-gradient(1200px 600px at 78% -10%, rgb(228 190 112 / 0.07), transparent 60%),
+    radial-gradient(900px 520px at -5% 15%, rgb(128 201 197 / 0.06), transparent 60%);
+
+  /* --- Compatibilité (anciens noms, lus par qg.css et le moteur 3D) ------ */
+  --bg: #040b0f;
+  --bg-2: #071319;
+  --surface: #0b181e;
+  --surface-2: #102229;
+  --surface-3: #16303a;
+  --border: rgb(146 196 208 / 0.12);
+  --border-strong: rgb(146 196 208 / 0.24);
+  --text: var(--ink);
+  --text-2: var(--ink-2);
+  --accent: var(--brass);
+  --accent-ink: var(--brass-ink);
+  --radius: var(--r-lg);
+  --radius-sm: var(--r-sm);
+  --shadow: var(--shadow-1);
+  --font: var(--font-text);
+  --mono: var(--font-mono);
+}
+
+/* ---------------------------------------------------------------------------
+ * Thème clair : brume de matin sur le QG, verre blanc, laiton bruni.
+ * ------------------------------------------------------------------------- */
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --night: #edf2f2;
+  --night-2: #e3eaea;
+  --night-3: #d8e1e1;
+  --glass: rgb(255 255 255 / 0.72);
+  --glass-strong: rgb(255 255 255 / 0.92);
+  --glass-hi: rgb(255 255 255 / 0.9);
+  --solid: #ffffff;
+  --solid-2: #f3f6f6;
+  --solid-3: #e6eded;
+  --line: rgb(16 52 62 / 0.11);
+  --line-strong: rgb(16 52 62 / 0.22);
+  --line-faint: rgb(16 52 62 / 0.06);
+  --ink: #0b1b20;
+  --ink-2: #4b6066;
+  --ink-3: #7a8d92;
+  --ink-inverse: #f4f8f8;
+  --brass: #d5a64b;
+  --brass-hi: #e2b861;
+  --brass-ink: #1b1306;
+  --brass-text: #8a5d0c;
+  --brass-soft: rgb(196 145 46 / 0.13);
+  --brass-line: rgb(170 120 30 / 0.34);
+  --mercury: #2f7f89;
+  --ok: #1f8a52;
+  --warn: #b26a00;
+  --error: #c8382b;
+  --unknown: #6a7b80;
+  --ok-soft: rgb(31 138 82 / 0.1);
+  --warn-soft: rgb(178 106 0 / 0.1);
+  --error-soft: rgb(200 56 43 / 0.09);
+  --unknown-soft: rgb(106 123 128 / 0.1);
+  --st-working: #1e9c98;
+  --st-idle: #3d9a4f;
+  --st-sleeping: #8a979b;
+  --st-error: #c8382b;
+  --st-unknown: #8a979b;
+  --admin-ink: #82632a;
+  --business-ink: #b24a2e;
+  --perso-ink: #23716c;
+  --mail-ink: #47566e;
+  --paperclip-ink: #5b6249;
+  --shadow-1: 0 1px 2px rgb(10 40 48 / 0.05), 0 14px 32px -20px rgb(10 40 48 / 0.28);
+  --shadow-2: 0 2px 4px rgb(10 40 48 / 0.05), 0 34px 60px -30px rgb(10 40 48 / 0.35);
+  --glow-brass: 0 0 0 1px rgb(170 120 30 / 0.35), 0 10px 26px -12px rgb(196 145 46 / 0.55);
+  --focus: #8a5d0c;
+  --page-halo: radial-gradient(1200px 600px at 78% -10%, rgb(213 166 75 / 0.13), transparent 60%),
+    radial-gradient(900px 520px at -5% 15%, rgb(128 201 197 / 0.16), transparent 60%);
+  --bg: #edf2f2;
+  --bg-2: #e3eaea;
+  --surface: #ffffff;
+  --surface-2: #f3f6f6;
+  --surface-3: #e6eded;
+  --border: rgb(16 52 62 / 0.11);
+  --border-strong: rgb(16 52 62 / 0.22);
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) {
+    color-scheme: light;
+    --night: #edf2f2;
+    --night-2: #e3eaea;
+    --night-3: #d8e1e1;
+    --glass: rgb(255 255 255 / 0.72);
+    --glass-strong: rgb(255 255 255 / 0.92);
+    --glass-hi: rgb(255 255 255 / 0.9);
+    --solid: #ffffff;
+    --solid-2: #f3f6f6;
+    --solid-3: #e6eded;
+    --line: rgb(16 52 62 / 0.11);
+    --line-strong: rgb(16 52 62 / 0.22);
+    --line-faint: rgb(16 52 62 / 0.06);
+    --ink: #0b1b20;
+    --ink-2: #4b6066;
+    --ink-3: #7a8d92;
+    --ink-inverse: #f4f8f8;
+    --brass: #d5a64b;
+    --brass-hi: #e2b861;
+    --brass-ink: #1b1306;
+    --brass-text: #8a5d0c;
+    --brass-soft: rgb(196 145 46 / 0.13);
+    --brass-line: rgb(170 120 30 / 0.34);
+    --mercury: #2f7f89;
+    --ok: #1f8a52;
+    --warn: #b26a00;
+    --error: #c8382b;
+    --unknown: #6a7b80;
+    --ok-soft: rgb(31 138 82 / 0.1);
+    --warn-soft: rgb(178 106 0 / 0.1);
+    --error-soft: rgb(200 56 43 / 0.09);
+    --unknown-soft: rgb(106 123 128 / 0.1);
+    --st-working: #1e9c98;
+    --st-idle: #3d9a4f;
+    --st-sleeping: #8a979b;
+    --st-error: #c8382b;
+    --st-unknown: #8a979b;
+    --admin-ink: #82632a;
+    --business-ink: #b24a2e;
+    --perso-ink: #23716c;
+    --mail-ink: #47566e;
+    --paperclip-ink: #5b6249;
+    --shadow-1: 0 1px 2px rgb(10 40 48 / 0.05), 0 14px 32px -20px rgb(10 40 48 / 0.28);
+    --shadow-2: 0 2px 4px rgb(10 40 48 / 0.05), 0 34px 60px -30px rgb(10 40 48 / 0.35);
+    --glow-brass: 0 0 0 1px rgb(170 120 30 / 0.35), 0 10px 26px -12px rgb(196 145 46 / 0.55);
+    --focus: #8a5d0c;
+    --page-halo: radial-gradient(1200px 600px at 78% -10%, rgb(213 166 75 / 0.13), transparent 60%),
+      radial-gradient(900px 520px at -5% 15%, rgb(128 201 197 / 0.16), transparent 60%);
+    --bg: #edf2f2;
+    --bg-2: #e3eaea;
+    --surface: #ffffff;
+    --surface-2: #f3f6f6;
+    --surface-3: #e6eded;
+    --border: rgb(16 52 62 / 0.11);
+    --border-strong: rgb(16 52 62 / 0.22);
+  }
+}
+
+@media (max-width: 899px) {
+  :root {
+    --gutter: 16px;
+    --topbar-h: 56px;
+  }
+}

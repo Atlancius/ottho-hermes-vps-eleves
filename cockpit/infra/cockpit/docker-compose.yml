@@ -1,0 +1,87 @@
+# Cockpit Hermes (édition apprenant). Toutes les variables viennent de .env (modèle : .env.example à côté).
+# Traefik en mode réseau hôte (cas par défaut, COCKPIT_TRAEFIK_NETWORK vide) : il joint le gateway sur son adresse
+# du réseau ${COCKPIT_BUS_NETWORK}. Traefik sur un réseau Docker : ajouter docker-compose.traefik-net.yml.
+# Aucun middleware « @file » : ceux qu'utilisent les routeurs sont définis ici en étiquettes (préfixe cockpit-).
+name: cockpit
+services:
+  gateway:
+    image: cockpit-gateway:${COCKPIT_VERSION:?COCKPIT_VERSION manquant}
+    build:
+      context: ../..
+      dockerfile: infra/cockpit/Dockerfile
+    container_name: cockpit-gateway
+    restart: unless-stopped
+    user: "10050:10050"
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m,mode=1777
+    environment:
+      TZ: ${TZ:-Europe/Paris}
+      COCKPIT_PUBLIC_ORIGIN: https://${COCKPIT_HOSTNAME:?COCKPIT_HOSTNAME manquant}
+      COCKPIT_NATIVE_ORIGIN: https://${COCKPIT_NATIVE_HOSTNAME:?COCKPIT_NATIVE_HOSTNAME manquant}
+      COCKPIT_CELLS_FILE: /run/secrets/cells.json
+      COCKPIT_HOSTD_SOCKET: /run/cockpit-hostd/hostd.sock
+      COCKPIT_FEATURES: ${COCKPIT_FEATURES:-}
+      COCKPIT_TOTP_ISSUER: ${COCKPIT_TOTP_ISSUER:-Cockpit Hermes}
+      COCKPIT_ORG_CHECK_AT: ${COCKPIT_ORG_CHECK_AT:-07:30}
+      COCKPIT_PAPERCLIP_URL: ${COCKPIT_PAPERCLIP_URL:-}
+      COCKPIT_PAPERCLIP_HOST: ${COCKPIT_PAPERCLIP_HOST:-}
+      COCKPIT_PAPERCLIP_COMPANY: ${COCKPIT_PAPERCLIP_COMPANY:-}
+      COCKPIT_PAPERCLIP_KEY_FILE: /run/secrets/paperclip.env
+      COCKPIT_TRUST_PROXY: "1"
+    volumes:
+      - ./data:/data
+      # cells.json (obligatoire) et paperclip.env (facultatif), lisibles par l'uid 10050 seulement.
+      - ./secrets:/run/secrets:ro
+      - /run/cockpit-hostd:/run/cockpit-hostd
+    networks:
+      bus:
+        ipv4_address: ${COCKPIT_IP:-172.31.20.2}
+    mem_limit: 256m
+    memswap_limit: 256m
+    cpus: 0.5
+    pids_limit: 200
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: ${COCKPIT_BUS_NETWORK:-cockpit-bus}
+      traefik.http.services.cockpit.loadbalancer.server.port: "8787"
+      # Middlewares du cockpit (aucune dépendance au fournisseur de fichiers de Traefik).
+      traefik.http.middlewares.cockpit-ratelimit.ratelimit.average: "10"
+      traefik.http.middlewares.cockpit-ratelimit.ratelimit.burst: "100"
+      traefik.http.middlewares.cockpit-login-ratelimit.ratelimit.average: "20"
+      traefik.http.middlewares.cockpit-login-ratelimit.ratelimit.period: "1m"
+      traefik.http.middlewares.cockpit-login-ratelimit.ratelimit.burst: "10"
+      traefik.http.middlewares.cockpit-headers.headers.stsSeconds: "31536000"
+      traefik.http.middlewares.cockpit-headers.headers.contentTypeNosniff: "true"
+      traefik.http.middlewares.cockpit-headers.headers.referrerPolicy: no-referrer
+      # L'origine native est encadrée par le cockpit : pas de X-Frame-Options ici (le gateway pose frame-ancestors).
+      traefik.http.middlewares.cockpit-headers.headers.frameDeny: "false"
+      traefik.http.middlewares.cockpit-headers.headers.customResponseHeaders.Server: ""
+      traefik.http.middlewares.cockpit-headers.headers.customResponseHeaders.X-Powered-By: ""
+      # Cockpit (origine principale).
+      traefik.http.routers.cockpit.rule: Host(`${COCKPIT_HOSTNAME}`)
+      traefik.http.routers.cockpit.entrypoints: ${TRAEFIK_ENTRYPOINT:-websecure}
+      traefik.http.routers.cockpit.tls.certresolver: ${TRAEFIK_CERTRESOLVER:-letsencrypt}
+      traefik.http.routers.cockpit.middlewares: cockpit-ratelimit,cockpit-headers
+      traefik.http.routers.cockpit.service: cockpit
+      # Connexion et enrôlement (POST /api/auth/…) : limite de débit renforcée.
+      traefik.http.routers.cockpit-auth.rule: Host(`${COCKPIT_HOSTNAME}`) && PathPrefix(`/api/auth/`) && Method(`POST`)
+      traefik.http.routers.cockpit-auth.priority: "1500"
+      traefik.http.routers.cockpit-auth.entrypoints: ${TRAEFIK_ENTRYPOINT:-websecure}
+      traefik.http.routers.cockpit-auth.tls.certresolver: ${TRAEFIK_CERTRESOLVER:-letsencrypt}
+      traefik.http.routers.cockpit-auth.middlewares: cockpit-login-ratelimit,cockpit-ratelimit,cockpit-headers
+      traefik.http.routers.cockpit-auth.service: cockpit
+      # Écrans natifs des cellules : origine séparée, même service.
+      traefik.http.routers.cockpit-native.rule: Host(`${COCKPIT_NATIVE_HOSTNAME}`)
+      traefik.http.routers.cockpit-native.entrypoints: ${TRAEFIK_ENTRYPOINT:-websecure}
+      traefik.http.routers.cockpit-native.tls.certresolver: ${TRAEFIK_CERTRESOLVER:-letsencrypt}
+      traefik.http.routers.cockpit-native.middlewares: cockpit-ratelimit,cockpit-headers
+      traefik.http.routers.cockpit-native.service: cockpit
+networks:
+  bus:
+    name: ${COCKPIT_BUS_NETWORK:-cockpit-bus}
+    external: true

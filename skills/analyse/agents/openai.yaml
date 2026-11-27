@@ -1,0 +1,6 @@
+interface:
+  display_name: "Phase 1 : analyse"
+  short_description: "Connexion au VPS et analyse en lecture seule"
+  default_prompt: "Utilise $analyse pour analyser mon VPS."
+policy:
+  allow_implicit_invocation: false

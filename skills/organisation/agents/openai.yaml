@@ -1,0 +1,6 @@
+interface:
+  display_name: "Phase 3 : organisation"
+  short_description: "Maître, cadres, équipes, missions et modèles"
+  default_prompt: "Utilise $organisation pour définir mes agents."
+policy:
+  allow_implicit_invocation: false

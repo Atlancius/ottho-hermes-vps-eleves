@@ -1,0 +1,6 @@
+interface:
+  display_name: "Phase 8 : Cockpit Hermes"
+  short_description: "L'interface web pour piloter tes agents"
+  default_prompt: "Utilise $cockpit pour installer le Cockpit Hermes."
+policy:
+  allow_implicit_invocation: false

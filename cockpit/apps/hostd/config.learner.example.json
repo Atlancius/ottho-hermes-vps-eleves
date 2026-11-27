@@ -1,0 +1,42 @@
+{
+  "socket_path": "/run/cockpit-hostd/hostd.sock",
+  "socket_gid": 10050,
+  "log_path": "/var/log/cockpit-hostd.log",
+  "features": ["files", "storage", "notify"],
+  "containers": {
+    "actionable": {
+      "hermes-admin": ["start", "stop", "restart"],
+      "hermes-business": ["start", "stop", "restart"]
+    },
+    "protected": ["traefik"]
+  },
+  "services": {
+    "readable": ["docker", "cockpit-hostd", "ssh"]
+  },
+  "logs": {
+    "units": ["docker", "cockpit-hostd", "ssh"],
+    "max_lines": 300
+  },
+  "paths": {
+    "proc": "/proc",
+    "disk": "/",
+    "org_file": "/docker/cells/_shared/org/organisation.yaml",
+    "cells_dir": "/docker/cells",
+    "state_dir": "/var/lib/cockpit-hostd",
+    "trash_bin": "trash",
+    "trash_put_bin": "trash-put",
+    "trash_empty_bin": "trash-empty",
+    "trash_home": "/root/.local/share/Trash",
+    "var_log": "/var/log",
+    "telegram_env": "/etc/cockpit-hostd/telegram.env",
+    "backups_dir": "/var/backups/cockpit"
+  },
+  "cells": {
+    "admin": {"uid": 10001, "gid": 10001, "container": "hermes-admin"},
+    "business": {"uid": 10002, "gid": 10002, "container": "hermes-business"}
+  },
+  "zones": {
+    "admin": {"label": "ADMIN", "path": "/docker/cells/admin/data", "write": true, "uid": 10001, "gid": 10001},
+    "business": {"label": "BUSINESS", "path": "/docker/cells/business/data", "write": true, "uid": 10002, "gid": 10002}
+  }
+}

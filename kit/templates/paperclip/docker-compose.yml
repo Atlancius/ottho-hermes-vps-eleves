@@ -1,0 +1,54 @@
+# Paperclip — installé par le kit Ottho Hermes VPS avec l'image du catalogue Docker Manager Hostinger
+# (ghcr.io/hostinger/hvps-paperclip, épinglée par empreinte ; elle crée le compte administrateur au premier
+# démarrage puis ferme l'inscription). Accès uniquement par Traefik en HTTPS : aucun port publié.
+name: paperclip
+services:
+  paperclip:
+    image: @@PAPERCLIP_IMAGE@@
+    container_name: paperclip
+    restart: unless-stopped
+    # format raw : les valeurs (mot de passe compris) sont lues telles quelles, sans interprétation de $ ni de guillemets.
+    env_file:
+      - path: .env.admin
+        format: raw
+    environment:
+      TZ: @@TZ@@
+      PAPERCLIP_PUBLIC_URL: https://@@PAPERCLIP_HOST@@
+      PAPERCLIP_ALLOWED_HOSTNAMES: @@PAPERCLIP_HOST@@
+    volumes:
+      - ./data:/paperclip
+    networks:
+      default: {}
+      cockpit-bus:
+        ipv4_address: @@PAPERCLIP_BUS_IP@@
+    mem_limit: @@PAPERCLIP_MEM@@
+    memswap_limit: @@PAPERCLIP_MEMSWAP@@
+    pids_limit: 1000
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS -o /dev/null http://127.0.0.1:3100/api/health || exit 1"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 240s
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=paperclip_default
+      - traefik.http.routers.paperclip.rule=Host(`@@PAPERCLIP_HOST@@`)
+      - traefik.http.routers.paperclip.entrypoints=@@TRAEFIK_ENTRYPOINT@@
+      - traefik.http.routers.paperclip.tls.certresolver=@@TRAEFIK_CERTRESOLVER@@
+      - traefik.http.routers.paperclip.middlewares=paperclip-headers,paperclip-ratelimit
+      - traefik.http.services.paperclip.loadbalancer.server.port=3100
+      - traefik.http.middlewares.paperclip-headers.headers.stsSeconds=31536000
+      - traefik.http.middlewares.paperclip-headers.headers.contentTypeNosniff=true
+      - traefik.http.middlewares.paperclip-headers.headers.referrerPolicy=strict-origin-when-cross-origin
+      - traefik.http.middlewares.paperclip-ratelimit.ratelimit.average=20
+      - traefik.http.middlewares.paperclip-ratelimit.ratelimit.burst=100
+networks:
+  cockpit-bus:
+    name: @@BUS_NETWORK@@
+    external: true

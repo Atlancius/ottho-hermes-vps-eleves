@@ -1,0 +1,6 @@
+interface:
+  display_name: "Ottho Hermes VPS : diagnostic"
+  short_description: "Constat en lecture seule du VPS et des agents"
+  default_prompt: "Utilise $diagnostic pour vérifier mon VPS en lecture seule."
+policy:
+  allow_implicit_invocation: true

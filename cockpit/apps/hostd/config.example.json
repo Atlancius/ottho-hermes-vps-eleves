@@ -1,0 +1,92 @@
+{
+  "_commentaire": "Exemple complet de configuration de cockpit-hostd (édition apprenant), 3 cellules Hermes. À copier en /etc/cockpit-hostd/config.json (root:root 0600) puis à adapter : une cellule = un conteneur hermes-<id>, des données dans /docker/cells/<id>/data, un uid/gid dédié. Aucune valeur secrète ici : les identifiants Telegram vont dans paths.telegram_env. Les clés absentes reprennent les valeurs par défaut du démon ; une clé inconnue fait échouer check-config.",
+  "socket_path": "/run/cockpit-hostd/hostd.sock",
+  "socket_gid": 10050,
+  "log_path": "/var/log/cockpit-hostd.log",
+  "max_concurrent": 8,
+  "request_timeout_s": 30,
+  "max_request_bytes": 65536,
+  "max_upload_line_bytes": 12582912,
+  "features": ["files", "storage", "notify"],
+  "containers": {
+    "actionable": {
+      "hermes-admin": ["start", "stop", "restart"],
+      "hermes-business": ["start", "stop", "restart"],
+      "hermes-perso": ["start", "stop", "restart"]
+    },
+    "protected": ["traefik"]
+  },
+  "services": {
+    "readable": ["docker", "cockpit-hostd", "ssh"]
+  },
+  "logs": {
+    "units": ["docker", "cockpit-hostd", "ssh"],
+    "max_lines": 300
+  },
+  "paths": {
+    "proc": "/proc",
+    "disk": "/",
+    "org_file": "/docker/cells/_shared/org/organisation.yaml",
+    "cells_dir": "/docker/cells",
+    "state_dir": "/var/lib/cockpit-hostd",
+    "trash_bin": "trash",
+    "trash_put_bin": "trash-put",
+    "trash_empty_bin": "trash-empty",
+    "trash_home": "/root/.local/share/Trash",
+    "var_log": "/var/log",
+    "telegram_env": "/etc/cockpit-hostd/telegram.env",
+    "backups_dir": "/var/backups/cockpit"
+  },
+  "cells": {
+    "admin": {"uid": 10001, "gid": 10001, "container": "hermes-admin"},
+    "business": {"uid": 10002, "gid": 10002, "container": "hermes-business"},
+    "perso": {"uid": 10003, "gid": 10003, "container": "hermes-perso", "data_dir": "/docker/cells/perso/data"}
+  },
+  "zones": {
+    "admin": {"label": "ADMIN", "path": "/docker/cells/admin/data", "write": true, "uid": 10001, "gid": 10001},
+    "business": {"label": "BUSINESS", "path": "/docker/cells/business/data", "write": true, "uid": 10002, "gid": 10002},
+    "perso": {"label": "PERSO", "path": "/docker/cells/perso/data", "write": true, "uid": 10003, "gid": 10003}
+  },
+  "fs": {
+    "max_read_bytes": 5242880,
+    "max_write_bytes": 5242880,
+    "max_upload_chunk": 8388608,
+    "max_upload_bytes": 2147483648,
+    "min_free_bytes": 1073741824,
+    "list_limit": 5000,
+    "max_concurrent_uploads": 2,
+    "secret_prefixes": [
+      "/root",
+      "/etc/shadow",
+      "/etc/shadow-",
+      "/etc/gshadow",
+      "/etc/gshadow-",
+      "/docker/cockpit/secrets",
+      "/proc",
+      "/sys",
+      "/dev",
+      "/run",
+      "/var/lib/docker",
+      "/etc/ssh",
+      "/etc/cockpit-hostd",
+      "/var/lib/cockpit-hostd"
+    ]
+  },
+  "org": {
+    "keep_prev": 10
+  },
+  "notify": {
+    "max_per_hour": 20,
+    "api_base": "https://api.telegram.org",
+    "timeout_s": 10
+  },
+  "cache_ttl_s": {
+    "health": 5,
+    "disk": 600,
+    "containers": 10,
+    "services": 10,
+    "storage": 600,
+    "docker_df": 60,
+    "activity": 2
+  }
+}

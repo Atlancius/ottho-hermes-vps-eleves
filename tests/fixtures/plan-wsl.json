@@ -1,0 +1,109 @@
+{
+  "schema": 1,
+  "provider": "generic",
+  "base_domain": "ottho-test.example",
+  "owner_name": "Camille",
+  "timezone": "Europe/Paris",
+  "hermes": {
+    "image": "nousresearch/hermes-agent",
+    "tag": "v0.22.2"
+  },
+  "traefik": {
+    "mode": "install"
+  },
+  "cells": [
+    {
+      "id": "direction",
+      "label": "DIRECTION",
+      "subnet": "172.31.1.0/24",
+      "mem_limit_mb": 1500
+    },
+    {
+      "id": "equipes",
+      "label": "ÉQUIPES",
+      "subnet": "172.31.2.0/24",
+      "mem_limit_mb": 2500
+    }
+  ],
+  "agents": [
+    {
+      "id": "maitre",
+      "profile": "maitre",
+      "cell": "direction",
+      "role": "maitre",
+      "name": "Maître",
+      "mission": "Piloter l'organisation et me rendre compte chaque matin.",
+      "reports_to": null,
+      "bot": true,
+      "model": {
+        "provider": "openrouter",
+        "model": "fournisseur/modele-fort"
+      }
+    },
+    {
+      "id": "securite",
+      "profile": "securite",
+      "cell": "direction",
+      "role": "cadre",
+      "name": "Sécurité",
+      "mission": "Contrôler chaque jour l'état du serveur et signaler les écarts.",
+      "reports_to": "maitre",
+      "bot": true,
+      "model": {
+        "provider": "openrouter",
+        "model": "fournisseur/modele-moyen"
+      }
+    },
+    {
+      "id": "veille",
+      "profile": "veille",
+      "cell": "equipes",
+      "role": "cadre",
+      "name": "Veille",
+      "mission": "Surveiller mon marché et résumer les nouveautés utiles.",
+      "reports_to": "maitre",
+      "bot": true,
+      "model": {
+        "provider": "openrouter",
+        "model": "fournisseur/modele-moyen"
+      }
+    },
+    {
+      "id": "redacteur",
+      "profile": "redacteur",
+      "cell": "equipes",
+      "role": "equipe",
+      "name": "Rédacteur",
+      "mission": "Rédiger les synthèses demandées par Veille.",
+      "reports_to": "veille",
+      "bot": false,
+      "model": {
+        "provider": "openrouter",
+        "model": "fournisseur/modele-leger"
+      }
+    },
+    {
+      "id": "contenu",
+      "profile": "contenu",
+      "cell": "equipes",
+      "role": "cadre",
+      "name": "Contenu",
+      "mission": "Proposer des brouillons de posts.",
+      "reports_to": "maitre",
+      "bot": true,
+      "model": {
+        "provider": "openrouter",
+        "model": "fournisseur/modele-moyen"
+      }
+    }
+  ],
+  "paperclip": {
+    "enabled": true,
+    "hostname": "paperclip-test",
+    "mem_limit_mb": 1600
+  },
+  "cockpit": {
+    "enabled": false
+  },
+  "acme_email": "test@example.com"
+}

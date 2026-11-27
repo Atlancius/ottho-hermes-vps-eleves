@@ -1,0 +1,28 @@
+# Organisation du système Hermes (exemple neutre) : un Maître, des cadres, une équipe.
+# Emplacement sur l'hôte : /docker/cells/_shared/org/organisation.yaml (écrit par cockpit-hostd ou à la main).
+# Le Maître est l'agent qui a `role: maitre`. Chaque agent Hermes pointe vers une cellule de cells.json et un profil.
+version: 1
+updated: "2026-01-01"
+
+# Libellés et couleurs facultatifs : cells.json est prioritaire, puis ce bloc, puis les valeurs par défaut.
+cells:
+  admin:    {label: ADMIN,    color: "#F2E5CF"}
+  business: {label: BUSINESS, color: "#E98569"}
+
+# role : maitre | cadre | equipe | perso | systeme | paperclip
+# kind : hermes (profil d'une cellule) | paperclip (agent Paperclip, avec paperclip_id)
+# status : active | sleeping
+agents:
+  - {id: maitre, kind: hermes, cell: admin, profile: maitre, role: maitre, name: "Maître", status: active, reports_to: null, bot: true, chat: true}
+
+  - {id: veille, kind: hermes, cell: business, profile: veille, role: cadre, name: "Veille", status: active, reports_to: maitre, bot: false, chat: true, note: "Exemple de note libre sur l'agent."}
+  - {id: redaction, kind: hermes, cell: business, profile: redaction, role: cadre, name: "Rédaction", status: active, reports_to: maitre, bot: false, chat: true}
+
+  - {id: redacteur, kind: hermes, cell: business, profile: redacteur, role: equipe, name: "Rédacteur", status: active, reports_to: redaction, bot: false, chat: false}
+  - {id: relecteur, kind: hermes, cell: business, profile: relecteur, role: equipe, name: "Relecteur", status: active, reports_to: redaction, bot: false, chat: false}
+
+  - {id: admin-default, kind: hermes, cell: admin, profile: default, role: systeme, name: "ADMIN (racine)", status: active, reports_to: null, bot: false, chat: false}
+
+# Équipes : le chef (lead) ne modifie que les profils de son équipe (hook team_perimeter.py, facultatif).
+teams:
+  - {id: equipe-redaction, lead: redaction, members: [redacteur, relecteur]}

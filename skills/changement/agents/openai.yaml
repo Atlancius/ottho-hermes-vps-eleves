@@ -1,0 +1,6 @@
+interface:
+  display_name: "Ottho Hermes VPS : changement"
+  short_description: "Préparer puis appliquer une modification sans casse"
+  default_prompt: "Utilise $changement pour préparer l'ajout d'un agent."
+policy:
+  allow_implicit_invocation: true

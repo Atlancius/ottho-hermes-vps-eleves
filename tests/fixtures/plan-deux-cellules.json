@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "provider": "hostinger",
+  "base_domain": "srv123456.hstgr.cloud",
+  "owner_name": "Camille",
+  "timezone": "Europe/Paris",
+  "hermes": { "image": "ghcr.io/hostinger/hvps-hermes-agent", "tag": "latest" },
+  "traefik": { "mode": "reuse" },
+  "cells": [
+    { "id": "direction", "label": "DIRECTION", "subnet": "172.31.1.0/24", "mem_limit_mb": 1500 },
+    { "id": "equipes", "label": "ÉQUIPES", "subnet": "172.31.2.0/24", "mem_limit_mb": 2500 }
+  ],
+  "agents": [
+    { "id": "maitre", "profile": "maitre", "cell": "direction", "role": "maitre", "name": "Maître",
+      "mission": "Piloter l'organisation et me rendre compte chaque matin.", "reports_to": null, "bot": true,
+      "model": { "provider": "openrouter", "model": "fournisseur/modele-fort" } },
+    { "id": "securite", "profile": "securite", "cell": "direction", "role": "cadre", "name": "Sécurité",
+      "mission": "Contrôler chaque jour l'état du serveur et signaler les écarts.", "reports_to": "maitre", "bot": true,
+      "model": { "provider": "openrouter", "model": "fournisseur/modele-moyen" } },
+    { "id": "veille", "profile": "veille", "cell": "equipes", "role": "cadre", "name": "Veille",
+      "mission": "Surveiller mon marché et résumer les nouveautés utiles.", "reports_to": "maitre", "bot": true,
+      "model": { "provider": "openrouter", "model": "fournisseur/modele-moyen" } },
+    { "id": "redacteur", "profile": "redacteur", "cell": "equipes", "role": "equipe", "name": "Rédacteur",
+      "mission": "Rédiger les synthèses demandées par Veille.", "reports_to": "veille", "bot": false,
+      "model": { "provider": "openrouter", "model": "fournisseur/modele-leger" } },
+    { "id": "contenu", "profile": "contenu", "cell": "equipes", "role": "cadre", "name": "Contenu",
+      "mission": "Proposer des brouillons de posts.", "reports_to": "maitre", "bot": true,
+      "model": { "provider": "openrouter", "model": "fournisseur/modele-moyen" } }
+  ],
+  "paperclip": { "enabled": true, "hostname": "paperclip-a1b2" },
+  "cockpit": { "enabled": true, "hostname": "cockpit-a1b2", "native_hostname": "natif-a1b2" }
+}

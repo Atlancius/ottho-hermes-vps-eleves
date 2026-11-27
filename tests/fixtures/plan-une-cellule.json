@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "provider": "generic",
+  "base_domain": "agents.exemple.fr",
+  "acme_email": "moi@exemple.fr",
+  "owner_name": "Alex",
+  "hermes": { "image": "nousresearch/hermes-agent", "tag": "v0.22.2" },
+  "traefik": { "mode": "install" },
+  "cells": [
+    { "id": "organisation", "subnet": "172.31.1.0/24", "mem_limit_mb": 2000 }
+  ],
+  "agents": [
+    { "id": "maitre", "profile": "maitre", "cell": "organisation", "role": "maitre", "name": "Maître",
+      "reports_to": null, "model": { "provider": "anthropic", "model": "modele-fort" } },
+    { "id": "contenu", "profile": "contenu", "cell": "organisation", "role": "cadre", "name": "Contenu",
+      "mission": "Brouillons de posts.", "reports_to": "maitre", "model": { "provider": "anthropic", "model": "modele-moyen" } },
+    { "id": "redac", "profile": "redac", "cell": "organisation", "role": "equipe", "name": "Rédac",
+      "reports_to": "contenu", "model": { "provider": "anthropic", "model": "modele-leger" } }
+  ],
+  "cockpit": { "enabled": true, "hostname": "cockpit", "native_hostname": "natif" }
+}

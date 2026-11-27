@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Cockpit Hermes</title>
+    <link rel="icon" type="image/png" sizes="64x64" href="/kit-manga/m01-buste-64.png" />
+    <link rel="apple-touch-icon" href="/kit-manga/m01-buste-192.png" />
+    <!-- Fond de nuit avant le chargement des feuilles de style : jamais de flash blanc au démarrage. -->
+    <style>
+      html { background: #040b0f; }
+      html[data-theme="light"] { background: #edf2f2; }
+      @media (prefers-color-scheme: light) { html:not([data-theme]) { background: #edf2f2; } }
+    </style>
+    <!-- Applique le thème avant le premier rendu (fichier externe : compatible CSP 'self'). -->
+    <script src="/theme-init.js"></script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

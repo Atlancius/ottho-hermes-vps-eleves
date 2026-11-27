@@ -1,0 +1,37 @@
+[Unit]
+Description=cockpit-hostd - démon hôte du cockpit Hermes (édition apprenant)
+Documentation=file:///usr/local/lib/cockpit-hostd/README.md
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+Group=root
+Environment=COCKPIT_HOSTD_CONFIG=/etc/cockpit-hostd/config.json
+Environment=PYTHONUNBUFFERED=1
+ExecStartPre=/usr/bin/python3 -I /usr/local/lib/cockpit-hostd/cockpit_hostd.py check-config
+ExecStart=/usr/bin/python3 -I /usr/local/lib/cockpit-hostd/cockpit_hostd.py serve
+Restart=on-failure
+RestartSec=5s
+# Le démon doit agir sur l'hôte (docker, /docker, /var/log, /var/backups/cockpit) :
+# ProtectSystem n'est volontairement pas défini et NoNewPrivileges reste à no.
+NoNewPrivileges=no
+PrivateTmp=yes
+UMask=0027
+# Sobriété sur un VPS de 2 vCPU
+Nice=10
+CPUQuota=25%
+MemoryMax=128M
+TasksMax=64
+# /run/cockpit-hostd (0750, groupe cockpit appliqué par le démon) et /var/lib/cockpit-hostd (état du limiteur)
+RuntimeDirectory=cockpit-hostd
+RuntimeDirectoryMode=0750
+RuntimeDirectoryPreserve=restart
+StateDirectory=cockpit-hostd
+StateDirectoryMode=0700
+KillMode=mixed
+TimeoutStopSec=15
+
+[Install]
+WantedBy=multi-user.target

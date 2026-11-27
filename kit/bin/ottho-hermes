@@ -1,0 +1,102 @@
+#!/usr/bin/env bash
+# Point d'entrée unique du kit Ottho Hermes VPS sur le serveur.
+#   sudo ottho-hermes <commande> [options]
+# Toutes les commandes sont rejouables. Aucune n'affiche de secret.
+set -Eeuo pipefail
+
+SELF="$(readlink -f "${BASH_SOURCE[0]}")"
+KIT_DIR="$(cd "$(dirname "$SELF")/.." && pwd)"
+export OH_KIT="$KIT_DIR"
+# Dossier courant neutre : Python lancé en root ne doit jamais importer un module posé dans le dossier courant.
+cd /
+
+usage() {
+  cat <<'EOF'
+Kit Ottho Hermes VPS — commandes (en root) :
+
+  install-kit <dossier>   Installe ou met à jour le kit depuis un dossier téléversé (kit/ + cockpit/)
+  analyse [--pretty]      Analyse en lecture seule du serveur (JSON)
+  plan-set                Enregistre le plan lu sur l'entrée standard (JSON, sans secret)
+  plan-show               Affiche le plan enregistré et ses valeurs dérivées
+  prepare                 Socle : Docker, réglages du démon, réseaux internes, dossiers
+  deploy                  Cellules Hermes, profils, organisation, garde-fous, liens entre agents
+  secret <action> ...     Saisie masquée des secrets (jetons Telegram, clés de modèle) — à lancer
+                          toi-même dans un terminal : sudo ottho-hermes secret help
+  telegram-test [agent]   Vérifie chaque bot (getMe) et envoie un message de test à son humain
+  security [--dry-run] [--only <partie>]
+                          Durcissement : pare-feu, fail2ban, SSH, Traefik, mises à jour, Docker
+  paperclip [--dry-run]   Déploie Paperclip (image du catalogue Hostinger, épinglée)
+  cockpit [--dry-run]     Construit et installe l'interface Cockpit Hermes
+  cockpit-enroll          Affiche le lien d'inscription unique du cockpit (à lancer toi-même)
+  verify [--json]         Contrôle complet de l'installation
+  status                  Résumé court de l'état
+  version                 Version du kit
+EOF
+}
+
+cmd="${1:-help}"
+shift || true
+
+# Les étapes longues tournent dans une unité systemd : une coupure SSH ne les interrompt pas.
+# La sortie est suivie en direct ; `ottho-hermes logs <étape>` permet de la reprendre plus tard.
+run_detached() {
+  local name="$1"; shift
+  if [ -n "${OH_DETACHED:-}" ] || [ ! -d /run/systemd/system ] || [ "$(id -u)" -ne 0 ]; then
+    exec "$@"
+  fi
+  local unit="ottho-hermes-$name" log="/var/log/ottho-hermes/$name.log" rc="/var/log/ottho-hermes/$name.rc"
+  install -d -m 750 /var/log/ottho-hermes
+  if systemctl is-active --quiet "$unit"; then
+    echo "L'étape « $name » tourne déjà. Suivi : sudo ottho-hermes logs $name" >&2
+    exit 3
+  fi
+  systemctl reset-failed "$unit" >/dev/null 2>&1 || true
+  : >"$log"; rm -f "$rc"; chmod 640 "$log"
+  systemd-run --unit="$unit" --quiet --collect \
+    --setenv=OH_DETACHED=1 --setenv=OH_KIT="$OH_KIT" --setenv=TERM=dumb \
+    -p StandardOutput="append:$log" -p StandardError="append:$log" \
+    /bin/bash -c '"$@"; echo $? >"'"$rc"'"' _ "$@"
+  follow_log "$name"
+}
+
+follow_log() {
+  local name="$1" unit="ottho-hermes-$1" log="/var/log/ottho-hermes/$1.log" rc="/var/log/ottho-hermes/$1.rc"
+  local shown=0 lines
+  [ -f "$log" ] || { echo "Aucun journal pour « $name »." >&2; exit 1; }
+  while :; do
+    lines=$(wc -l <"$log")
+    if [ "$lines" -gt "$shown" ]; then
+      sed -n "$((shown + 1)),${lines}p" "$log"
+      shown=$lines
+    fi
+    if ! systemctl is-active --quiet "$unit" && [ -f "$rc" ]; then
+      lines=$(wc -l <"$log"); [ "$lines" -gt "$shown" ] && sed -n "$((shown + 1)),${lines}p" "$log"
+      exit "$(cat "$rc")"
+    fi
+    if ! systemctl is-active --quiet "$unit" && [ ! -f "$rc" ]; then
+      sleep 2
+      [ -f "$rc" ] || { echo "L'étape « $name » s'est arrêtée sans code de sortie (voir journalctl -u $unit)." >&2; exit 1; }
+    fi
+    sleep 2
+  done
+}
+
+case "$cmd" in
+  help|-h|--help) usage ;;
+  version) cat "$KIT_DIR/VERSION" ;;
+  analyse) exec python3 "$KIT_DIR/steps/analyse.py" "$@" ;;
+  install-kit) exec bash "$KIT_DIR/steps/install-kit.sh" "$@" ;;
+  plan-set|plan-show) exec bash "$KIT_DIR/steps/plan.sh" "$cmd" "$@" ;;
+  prepare) run_detached prepare bash "$KIT_DIR/steps/prepare.sh" "$@" ;;
+  deploy) run_detached deploy bash "$KIT_DIR/steps/deploy.sh" "$@" ;;
+  secret) exec bash "$KIT_DIR/steps/secret.sh" "$@" ;;
+  telegram-test) exec python3 "$KIT_DIR/steps/telegram_test.py" "$@" ;;
+  security) run_detached security bash "$KIT_DIR/steps/security.sh" "$@" ;;
+  paperclip) run_detached paperclip bash "$KIT_DIR/steps/paperclip.sh" "$@" ;;
+  cockpit) run_detached cockpit bash "$KIT_DIR/steps/cockpit.sh" "$@" ;;
+  logs) follow_log "${1:?usage : ottho-hermes logs <étape>}" ;;
+  cockpit-enroll) exec bash "$KIT_DIR/steps/cockpit.sh" --enroll "$@" ;;
+  verify) exec python3 "$KIT_DIR/steps/verify.py" "$@" ;;
+  status) exec python3 "$KIT_DIR/steps/verify.py" --summary "$@" ;;
+  *) echo "Commande inconnue : $cmd" >&2; usage >&2; exit 2 ;;
+esac

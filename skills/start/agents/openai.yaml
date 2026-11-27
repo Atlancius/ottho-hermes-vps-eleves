@@ -1,0 +1,6 @@
+interface:
+  display_name: "Ottho Hermes VPS : parcours complet"
+  short_description: "Installer ton équipe d'agents Hermes, étape par étape"
+  default_prompt: "Installe mon équipe d'agents Hermes sur mon VPS avec $start."
+policy:
+  allow_implicit_invocation: true

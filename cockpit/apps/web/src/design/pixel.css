@@ -1,0 +1,180 @@
+/* Robot Hermès en pixel art : sprite, micro-chargements, écran de transition d'onglet (components/PixelRobot.tsx).
+ * Un pixel du sprite = `scale` pixels CSS (entier) ; `image-rendering: pixelated` garde les bords nets.
+ * La grande scène de transition d'onglet est dessinée sur canvas (HermesTransition.tsx) ; ses styles sont plus bas. */
+
+.px-robot {
+  display: inline-block;
+  flex: none;
+  width: var(--px-w);
+  height: var(--px-h);
+  background-repeat: no-repeat;
+  background-size: var(--px-sheet) var(--px-h);
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+.px-robot.is-walking {
+  animation: px-walk 880ms steps(8) infinite;
+}
+@keyframes px-walk {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: calc(-1 * var(--px-sheet)) 0;
+  }
+}
+
+/* ---------- Micro-chargement ---------- */
+
+.px-line {
+  gap: 12px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-stretch: 90%;
+  letter-spacing: 0.01em;
+  animation: px-appear 0.25s var(--ease) var(--px-delay, 300ms) both;
+}
+.px-line-bot {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+}
+.px-line-floor {
+  width: 64px;
+  height: 4px;
+  margin-top: -2px;
+  background: repeating-linear-gradient(90deg, var(--px-floor-hi) 0 8px, transparent 8px 12px);
+  background-size: 24px 4px;
+  animation: px-floor 880ms linear infinite;
+  opacity: 0.8;
+}
+.px-line-text {
+  color: var(--ink-2);
+}
+@keyframes px-appear {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+}
+@keyframes px-floor {
+  to {
+    background-position: -24px 0;
+  }
+}
+
+/* ---------- Écran de transition d'onglet (components/HermesTransition.tsx) ---------- */
+
+.main {
+  position: relative;
+}
+.ht {
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  background: #060b12;
+  cursor: progress;
+  --ht-set: #ff8a4c;
+  --ht-scr: #a48bd8;
+  --ht-meta: #7f8aa3;
+}
+:root[data-theme="light"] .ht {
+  background: #e7ecef;
+  --ht-set: #c4471f;
+  --ht-scr: #7a5fb3;
+  --ht-meta: #66797e;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) .ht {
+    background: #e7ecef;
+    --ht-set: #c4471f;
+    --ht-scr: #7a5fb3;
+    --ht-meta: #66797e;
+  }
+}
+.ht-view {
+  position: sticky;
+  top: var(--topbar-h);
+  height: calc(100dvh - var(--topbar-h));
+  overflow: hidden;
+}
+.ht-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.ht-caption {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+}
+.ht-sentence {
+  margin: 0;
+  max-width: 100%;
+  font-family: var(--font-mono);
+  font-size: clamp(16px, 2.1vw, 24px);
+  font-weight: 600;
+  font-stretch: 90%;
+  letter-spacing: 0.01em;
+  line-height: 1.35;
+  color: var(--ht-scr);
+  text-shadow: 0 0 14px color-mix(in srgb, var(--ht-set) 35%, transparent);
+}
+.ht-word {
+  white-space: nowrap;
+}
+.ht-ch.is-set {
+  color: var(--ht-set);
+}
+.ht-cursor {
+  display: inline-block;
+  width: 0.6em;
+  height: 1.05em;
+  margin-left: 4px;
+  vertical-align: -0.16em;
+  background: var(--ht-set);
+  animation: ht-blink 0.5s steps(1) infinite alternate;
+}
+@keyframes ht-blink {
+  to {
+    opacity: 0.12;
+  }
+}
+.ht-bar {
+  display: flex;
+  gap: 4px;
+}
+.ht-bar i {
+  width: 12px;
+  height: 6px;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--ht-meta) 35%, transparent);
+}
+.ht-bar i.on {
+  background: var(--ht-set);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--ht-set) 60%, transparent);
+}
+.ht-meta,
+.ht-path {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  color: var(--ht-meta);
+}
+.ht-path {
+  opacity: 0.7;
+}
+@media (max-width: 640px) {
+  .ht-bar i {
+    width: 9px;
+    height: 5px;
+  }
+}

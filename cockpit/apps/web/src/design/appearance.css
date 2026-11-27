@@ -1,0 +1,328 @@
+/* Apparence des agents : section de la fiche agent et mode « Apparence » de la page Agents. */
+
+/* ---------- Fiche agent ---------- */
+
+.ap-section {
+  display: grid;
+  grid-template-columns: minmax(220px, 300px) minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+}
+.ap-preview {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  position: sticky;
+  top: calc(var(--topbar-h) + 16px);
+}
+.ap-stage {
+  position: relative;
+  display: grid;
+  place-items: end center;
+  width: 100%;
+  height: 290px;
+  border-radius: var(--r-lg);
+  background:
+    radial-gradient(70% 55% at 50% 38%, color-mix(in srgb, var(--cell, var(--brass)) 22%, transparent), transparent 72%),
+    linear-gradient(180deg, var(--solid-2), var(--solid));
+  border: 1px solid var(--line);
+  overflow: hidden;
+  padding-bottom: 22px;
+}
+.ap-stage-img {
+  position: relative;
+  z-index: 1;
+  height: 250px;
+  width: auto;
+  max-width: 92%;
+  object-fit: contain;
+  animation: ap-pop 320ms var(--ease-out) both;
+}
+.ap-stage-floor {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  width: 58%;
+  height: 16px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(0 0 0 / 0.38), transparent);
+}
+:root[data-theme="light"] .ap-stage-floor {
+  background: radial-gradient(closest-side, rgb(10 40 48 / 0.2), transparent);
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) .ap-stage-floor {
+    background: radial-gradient(closest-side, rgb(10 40 48 / 0.2), transparent);
+  }
+}
+@keyframes ap-pop {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+}
+.ap-preview-text {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  text-align: center;
+}
+.ap-preview-label {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+.ap-main {
+  min-width: 0;
+}
+
+.ap-radios.ap-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.ap-tiles .ap-opt {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px 8px 10px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--line);
+  background: var(--line-faint);
+  color: var(--ink);
+  cursor: pointer;
+  text-align: center;
+  transition: border-color var(--t-fast) var(--ease), background var(--t-fast) var(--ease), transform var(--t-fast) var(--ease);
+}
+.ap-tiles .ap-opt:hover {
+  border-color: var(--line-strong);
+  background: var(--solid-2);
+}
+.ap-tiles .ap-opt:active {
+  transform: scale(0.98);
+}
+.ap-tiles .ap-opt.is-on {
+  border-color: var(--brass-line);
+  background: var(--brass-soft);
+  box-shadow: inset 0 0 0 1px var(--brass-line);
+}
+.ap-tile-img {
+  display: grid;
+  place-items: end center;
+  height: 92px;
+}
+.ap-tile-img img {
+  height: 92px;
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+}
+.ap-tile-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.ap-tile-label {
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.ap-tile-family {
+  font-family: var(--font-mono);
+  font-size: var(--fs-micro);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.ap-default {
+  position: absolute;
+  top: 7px;
+  left: 7px;
+  padding: 2px 7px;
+  border-radius: var(--r-pill);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.03em;
+  color: var(--brass-text);
+  background: var(--brass-soft);
+  border: 1px solid var(--brass-line);
+}
+.ap-check {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--brass);
+  color: var(--brass-ink);
+}
+
+/* ---------- Mode « Apparence » de la page Agents ---------- */
+
+.ap-board {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ap-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 372px), 1fr));
+  gap: 10px;
+}
+.ap-row {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--line);
+  background: var(--glass);
+}
+.ap-row-who {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.ap-row-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+.ap-row-text > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ap-row-reset {
+  flex: none;
+}
+.ap-radios.ap-chips {
+  display: grid;
+  grid-template-columns: repeat(9, 34px);
+  gap: 3px;
+  flex: none;
+}
+.ap-chips .ap-opt {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 11px;
+  border: 1.5px solid transparent;
+  background: transparent;
+  cursor: pointer;
+  transition: border-color var(--t-fast) var(--ease), transform var(--t-fast) var(--ease), opacity var(--t-fast) var(--ease);
+  opacity: 0.72;
+}
+.ap-chips .ap-opt.is-first-classic {
+  margin-left: 6px;
+}
+.ap-chips .ap-opt:hover {
+  opacity: 1;
+  transform: translateY(-1px);
+}
+.ap-chips .ap-opt.is-on {
+  opacity: 1;
+  border-color: var(--brass);
+  background: var(--brass-soft);
+}
+.ap-chips .avatar {
+  pointer-events: none;
+}
+.ap-chip-default {
+  position: absolute;
+  bottom: 1px;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  margin-left: -3px;
+  border-radius: 50%;
+  background: var(--brass);
+  box-shadow: 0 0 0 1.5px var(--solid);
+}
+
+@media (max-width: 1100px) {
+  .ap-section {
+    grid-template-columns: 1fr;
+  }
+  .ap-preview {
+    position: static;
+  }
+  .ap-stage {
+    height: 240px;
+  }
+  .ap-stage-img {
+    height: 205px;
+  }
+}
+@media (max-width: 640px) {
+  .ap-radios.ap-chips {
+    grid-template-columns: repeat(9, minmax(0, 1fr));
+    gap: 2px;
+  }
+  .ap-chips .ap-opt {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+    border-radius: 10px;
+  }
+  .ap-chips .ap-opt.is-first-classic {
+    margin-left: 0;
+  }
+  .ap-chips .avatar {
+    --size: 100% !important;
+    width: 88%;
+    height: 88%;
+  }
+  .ap-radios.ap-tiles {
+    gap: 8px;
+  }
+  .ap-tiles .ap-opt {
+    padding: 10px 4px 8px;
+  }
+  .ap-tile-img,
+  .ap-tile-img img {
+    height: 72px;
+  }
+  .ap-default {
+    top: 4px;
+    left: 4px;
+    font-size: 8.5px;
+    padding: 1px 5px;
+  }
+  .ap-check {
+    top: 4px;
+    right: 4px;
+    width: 18px;
+    height: 18px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ap-stage-img {
+    animation: none;
+  }
+  .ap-chips .ap-opt:hover {
+    transform: none;
+  }
+}

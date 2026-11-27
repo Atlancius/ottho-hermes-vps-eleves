@@ -1,0 +1,38 @@
+---
+name: depannage
+description: Diagnostic et correction des pannes du parcours Ottho Hermes VPS - SSH refusé, sudo, Docker, cellule malsaine, bot Telegram muet, modèle qui ne répond pas, certificat HTTPS, Traefik, fail2ban qui bannit, Paperclip, cockpit. Déclencheurs - ça ne marche pas, erreur, mon bot ne répond pas, dépannage.
+---
+
+# Dépannage
+
+Règles : [regles.md](../../references/regles.md). Méthode : une seule cause à la fois. Preuve d'abord (journal, contrôle), correction minimale et réversible ensuite, puis nouveau contrôle. Jamais de redémarrage global à l'aveugle, jamais de suppression de données.
+
+Commandes : `bash .ottho-hermes/vps` (`vps.sh`). Journal du kit : `vps.sh raw sudo -n tail -n 80 /var/log/ottho-hermes/kit.log`. Suivi d'une étape longue : `vps.sh run logs <prepare|deploy|security|paperclip|cockpit>`.
+
+| Symptôme | Preuve à lire | Cause fréquente | Correction |
+|---|---|---|---|
+| `SSH_KO` | `ssh -v <hôte> true` (dans son terminal) | clé non copiée, mauvais utilisateur, VPN bloqué par l'hébergeur | phase 1, étape 2 ; couper le VPN ; console hPanel |
+| `sudo: a password is required` | `vps.sh check` → `SUDO_KO` | droit sudo sans mot de passe absent ou retiré | phase 1, étape 3 |
+| `prepare` : Docker trop ancien | sortie de `prepare` | paquet de la distribution | `vps.sh run prepare --install-docker` (accord) |
+| Cellule `unhealthy` | `vps.sh raw sudo -n docker logs --tail 80 hermes-<cellule>` | mémoire insuffisante (OOM), config invalide | augmenter `mem_limit_mb` (plan) puis `deploy --only <cellule>` ; `prepare --swap 2` |
+| « Sous-réseau déjà utilisé » | `docker network ls` | conflit avec un autre projet | changer `subnet` de la cellule dans le plan |
+| Bot muet | `vps.sh run telegram-test` | jeton absent, identifiant non autorisé, doublon de jeton | `secret telegram <agent>` ; un bot par agent |
+| Bot répond « erreur » | `docker logs` de la cellule | clé de modèle absente, identifiant de modèle inconnu, quota/crédit épuisé | `secret list` ; corriger `model` dans le plan puis `deploy` ; recharger le crédit |
+| `rm -rf /` non refusé | `verify` | configuration du profil écrasée à la main | `deploy` (réapplique les garde-fous) |
+| Hook « à réautoriser » | `verify` | hook modifié (mise à jour du kit) | `prepare` puis `deploy` |
+| Lien peer en échec | `verify` (serveur API ≠ 401) | cellule cible pas relancée, réseau agent-bus absent | `prepare` puis `deploy` |
+| HTTPS en échec | `verify` → `https … → ssl/net` | DNS pas encore propagé (domaine perso), limite Let's Encrypt, port 80 fermé | vérifier l'enregistrement A, UFW 80/443, attendre ; `docker logs` de Traefik |
+| `security` s'arrête : « Services qui écoutent sur Internet… » | message de `security` | un service hors Docker écoute déjà (panneau, appli) | lui demander s'il doit rester joignable : `--allow-port <n>` ou `--close-others` |
+| `security` : « adaptation automatique impossible » (Traefik) | message de `security` | Traefik configuré par fichier statique ou commande en texte | adapter à la main avec elle (ajouter journal d'accès et `--ping`), rien n'a été modifié |
+| `prepare` : « Sous-réseau … en conflit » | message de `prepare` | chevauchement avec un réseau Docker ou une route (VPN, réseau privé du fournisseur) | choisir un autre `subnet` dans le plan |
+| Sites coupés après la sécurité | `vps.sh raw sudo -n docker ps` | Traefik relancé avec une erreur | restaurer le compose sauvegardé dans `/opt/ottho-hermes/backups/<date>/…` puis `docker compose up -d` dans son dossier |
+| Banni par fail2ban | elle ne peut plus se connecter depuis son IP | trop d'échecs de connexion | depuis la console hPanel : `fail2ban-client set sshd unbanip <ip>` ; ajouter `--admin-ip` en phase 5 |
+| SSH bloqué après `--ssh-keys-ok` | — | clé non chargée côté ordinateur | console hPanel : `rm /etc/ssh/sshd_config.d/10-ottho-hermes.conf && systemctl reload ssh` |
+| Paperclip `unhealthy` | `docker logs --tail 80 paperclip` | premier démarrage long, mémoire | attendre 4 min ; augmenter `paperclip.mem_limit_mb` |
+| Journal Hermes : « API server is network-accessible … terminal backend is 'local' » | `docker logs` d'une cellule reliée | avertissement normal des cellules reliées par `hermes peer` | rien à faire : port interne seulement, clé obligatoire, garde-fous actifs (risque accepté) |
+| Journal Hermes : « Plugin 'basic' tried to register dashboard-auth provider … ignoring it » | `docker logs` | message d'information du dashboard interne | rien à faire |
+| Cockpit : lien d'inscription expiré | — | lien valable 24 h, une seule fois | `vps.sh cmd cockpit-enroll` (elle le lance) |
+
+Retour arrière général : chaque fichier modifié par le kit est sauvegardé dans `/opt/ottho-hermes/backups/<horodatage>/<chemin d'origine>`. Restaurer = recopier le fichier, puis relancer le service concerné (`docker compose up -d` dans son dossier). Sur Hostinger, l'instantané hPanel reste le filet complet.
+
+Après correction : `vps.sh run verify`, et un vrai message Telegram si un agent était en cause.

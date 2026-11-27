@@ -1,0 +1,61 @@
+# Cellule Hermes @@CELL_LABEL@@ — générée par le kit Ottho Hermes VPS sur l'image Hostinger du catalogue
+# Docker Manager (ghcr.io/hostinger/hvps-hermes-agent, épinglée par empreinte). Ne pas éditer à la main :
+# modifier le plan puis relancer `ottho-hermes deploy`. Aucun secret ici (voir .env.dashboard, 600 root).
+# L'entrée de l'image Hostinger lance elle-même `gateway run` et le dashboard (port 4860, identifiants
+# ADMIN_USERNAME / ADMIN_PASSWORD / DASHBOARD_AUTH_SECRET lus dans .env.dashboard).
+name: cell-@@CELL@@
+services:
+  hermes:
+    image: @@CELL_IMAGE@@
+    container_name: hermes-@@CELL@@
+    restart: unless-stopped
+    env_file:
+      - .env.dashboard
+    environment:
+      HERMES_CELL: @@CELL@@
+      HERMES_UID: "@@CELL_UID@@"
+      HERMES_GID: "@@CELL_GID@@"
+      HERMES_GATEWAY_BOOTSTRAP_STATE: running
+      HERMES_WRITE_SAFE_ROOT: /opt/data
+      HERMES_ORG_FILE: /opt/org/organisation.yaml
+      TZ: @@TZ@@
+    volumes:
+      - ./data:/opt/data
+      - /docker/cells/_shared/org:/opt/org:ro
+      - /docker/cells/_shared/hooks:/opt/ottho-hooks:ro
+    networks:
+      default:
+        gw_priority: 100
+      cockpit-bus:
+        ipv4_address: @@CELL_BUS_IP@@
+    mem_limit: @@CELL_MEM@@
+    memswap_limit: @@CELL_MEMSWAP@@
+    mem_reservation: @@CELL_MEM_RESERVATION@@
+    pids_limit: 1500
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - MKNOD
+      - NET_RAW
+      - AUDIT_WRITE
+      - SYS_CHROOT
+      - SETFCAP
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS --noproxy '*' -o /dev/null http://127.0.0.1:4860/api/health || exit 1"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 180s
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: @@CELL_SUBNET@@
+  cockpit-bus:
+    name: @@BUS_NETWORK@@
+    external: true

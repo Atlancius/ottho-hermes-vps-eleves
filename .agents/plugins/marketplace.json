@@ -1,0 +1,20 @@
+{
+  "name": "ottho",
+  "interface": {
+    "displayName": "Ottho Hermes VPS"
+  },
+  "plugins": [
+    {
+      "name": "ottho-hermes-vps",
+      "source": {
+        "source": "local",
+        "path": "./"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}

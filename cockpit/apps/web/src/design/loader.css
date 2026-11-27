@@ -1,0 +1,443 @@
+/* Cockpit Hermes — écran de chargement « Hermès » (components/HermesLoader.tsx).
+ * Pluie de télégrammes discrète, voile radial, robot messager en vol, légende décodée, barre à segments.
+ * Variantes : scène (plein cadre) et sobre (apparition différée de 600 ms, fondu de 300 ms).
+ * Mises en page : fullscreen (démarrage, sortie en rideau), inline (dans la coque), overlay (par-dessus un conteneur). */
+
+.hl {
+  --hl-rain-head: var(--brass-text);
+  --hl-rain: var(--mercury);
+  --hl-rain-opacity: 0.4;
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  isolation: isolate;
+  color: var(--ink);
+  min-width: 0;
+}
+:root[data-theme="light"] .hl {
+  --hl-rain-opacity: 0.42;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) .hl {
+    --hl-rain-opacity: 0.42;
+  }
+}
+
+/* ---------- Mises en page ---------- */
+
+.hl-fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  background: var(--page-halo), var(--night);
+  will-change: transform;
+}
+/* Arête de laiton du rideau, visible pendant la sortie. */
+.hl-fullscreen::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--brass) 30%, var(--brass-hi) 50%, var(--brass) 70%, transparent);
+  box-shadow: 0 0 18px 1px color-mix(in srgb, var(--brass) 55%, transparent);
+  opacity: 0;
+  transition: opacity 0.2s var(--ease);
+}
+.hl-fullscreen.is-leaving::after {
+  opacity: 0.9;
+}
+.hl-fullscreen.is-leaving {
+  pointer-events: none;
+  animation: hl-leave-curtain 0.52s cubic-bezier(0.7, 0, 0.2, 1) 0.08s forwards;
+}
+@keyframes hl-leave-curtain {
+  to {
+    transform: translateY(-100%);
+  }
+}
+
+.hl-inline {
+  width: 100%;
+  flex: 1;
+  min-height: clamp(260px, 52dvh, 520px);
+}
+.hl-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  border-radius: inherit;
+  background: var(--night-2);
+}
+.hl-inline.is-leaving,
+.hl-overlay.is-leaving {
+  pointer-events: none;
+  animation: hl-leave-fade 0.28s var(--ease) forwards;
+}
+@keyframes hl-leave-fade {
+  to {
+    opacity: 0;
+  }
+}
+
+/* ---------- Fond : pluie de télégrammes et voile ---------- */
+
+.hl-rain {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -2;
+  opacity: var(--hl-rain-opacity);
+  font-family: var(--font-mono);
+  pointer-events: none;
+  /* La pluie s'efface autour du centre, quelle que soit la taille du cadre : la légende reste nette. */
+  -webkit-mask-image: radial-gradient(ellipse 62% 58% at 50% 52%, transparent 42%, #000 100%);
+  mask-image: radial-gradient(ellipse 62% 58% at 50% 52%, transparent 42%, #000 100%);
+}
+.hl-veil {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(min(560px, 90vw) min(400px, 60vh) at 50% 50%, var(--night) 34%, color-mix(in srgb, var(--night) 70%, transparent) 62%, transparent 100%);
+}
+.hl-overlay .hl-veil {
+  background: radial-gradient(min(520px, 90%) min(360px, 70%) at 50% 50%, var(--night-2) 34%, color-mix(in srgb, var(--night-2) 70%, transparent) 62%, transparent 100%);
+}
+
+/* ---------- Centre ---------- */
+
+.hl-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 24px 16px;
+  max-width: min(560px, 100%);
+  text-align: center;
+  animation: hl-appear 0.3s var(--ease) var(--hl-delay, 0ms) both;
+}
+.hl.is-leaving .hl-center {
+  animation: hl-center-out 0.2s var(--ease) forwards;
+}
+@keyframes hl-appear {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@keyframes hl-center-out {
+  to {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.98);
+  }
+}
+
+/* ---------- Robot messager ---------- */
+
+.hl-stage {
+  position: relative;
+  width: 290px;
+  height: 224px;
+  margin-bottom: 4px;
+}
+/* Halo de laiton derrière le messager (le soleil d'Hermès, très atténué). */
+.hl-stage::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: 250px;
+  height: 250px;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--brass) 16%, transparent), transparent);
+  pointer-events: none;
+}
+.hl-orbit {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.hl-orbit-back {
+  z-index: 0;
+}
+.hl-orbit-front {
+  z-index: 2;
+}
+.hl-orbit-path {
+  fill: none;
+  stroke: var(--brass);
+  stroke-opacity: 0.38;
+  stroke-width: 1.2;
+  stroke-dasharray: 2 6;
+  animation: hl-dash 2.4s linear infinite;
+}
+.hl-orbit-path-front {
+  stroke-opacity: 0.55;
+}
+@keyframes hl-dash {
+  to {
+    stroke-dashoffset: -32;
+  }
+}
+.hl-env-body {
+  fill: var(--brass);
+  stroke: var(--brass-ink);
+  stroke-width: 1;
+}
+.hl-env-flap {
+  fill: none;
+  stroke: var(--brass-ink);
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+}
+.hl-flight {
+  position: absolute;
+  left: 50%;
+  top: 4px;
+  z-index: 1;
+  translate: -50% 0;
+  animation: hl-fly 3.2s ease-in-out infinite;
+}
+.hl-robot {
+  display: block;
+  filter: drop-shadow(0 0 16px color-mix(in srgb, var(--brass) 30%, transparent)) drop-shadow(0 12px 16px rgb(0 0 0 / 0.35));
+}
+@keyframes hl-fly {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-1.6deg);
+  }
+  50% {
+    transform: translateY(-9px) rotate(1.6deg);
+  }
+}
+.hl-shadow {
+  position: absolute;
+  left: 50%;
+  bottom: 2px;
+  width: 96px;
+  height: 12px;
+  translate: -50% 0;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(0 0 0 / 0.42), transparent);
+  animation: hl-shadow 3.2s ease-in-out infinite;
+}
+:root[data-theme="light"] .hl-shadow {
+  background: radial-gradient(closest-side, rgb(10 40 48 / 0.22), transparent);
+}
+@keyframes hl-shadow {
+  50% {
+    transform: scaleX(0.82);
+    opacity: 0.7;
+  }
+}
+
+/* ---------- Légende décodée ---------- */
+
+.hl-caption {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-weight: 500;
+  font-stretch: 90%;
+  letter-spacing: 0.01em;
+  line-height: 1.5;
+  color: var(--ink);
+  text-wrap: balance;
+}
+.hl-decoded > span {
+  white-space: pre;
+}
+.hl-scr {
+  color: var(--brass-text);
+  text-shadow: 0 0 10px color-mix(in srgb, var(--brass) 45%, transparent);
+}
+.hl-cursor {
+  display: inline-block;
+  width: 0.6em;
+  height: 1.1em;
+  margin-left: 4px;
+  vertical-align: -0.2em;
+  background: var(--brass);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--brass) 55%, transparent);
+  animation: hl-blink 1.05s steps(1) infinite;
+}
+@keyframes hl-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+/* ---------- Méta et barre à segments ---------- */
+
+.hl-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+}
+.hl-meta-text {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  font-stretch: 85%;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.hl-bar {
+  display: inline-flex;
+  gap: 3px;
+}
+.hl-bar i {
+  display: block;
+  width: 13px;
+  height: 5px;
+  border-radius: 1.5px;
+  background: var(--line-strong);
+  transition: background-color 0.25s var(--ease), box-shadow 0.25s var(--ease);
+}
+.hl-bar i.on {
+  background: var(--brass);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--brass) 50%, transparent);
+}
+.hl-bar.is-indeterminate i {
+  animation: hl-comet 1.5s linear infinite;
+  animation-delay: calc(var(--i) * 70ms);
+}
+@keyframes hl-comet {
+  0% {
+    background: var(--brass-hi);
+    box-shadow: 0 0 8px color-mix(in srgb, var(--brass) 60%, transparent);
+  }
+  14% {
+    background: color-mix(in srgb, var(--brass) 45%, var(--line-strong));
+    box-shadow: none;
+  }
+  28%,
+  100% {
+    background: var(--line-strong);
+  }
+}
+
+/* ---------- Variante sobre ---------- */
+
+.hl-sobre .hl-center {
+  gap: 10px;
+  padding: 16px;
+}
+.hl-mini {
+  display: block;
+  width: 48px;
+  height: 48px;
+  border-radius: 32%;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--brass) 22%, var(--solid-2)), var(--solid) 78%);
+  box-shadow: inset 0 0 0 1.5px var(--brass-line);
+  animation: hl-fly 3.2s ease-in-out infinite;
+}
+.hl-mini img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(1.04) translateY(3%);
+}
+.hl-sobre .hl-caption {
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.hl-sobre .hl-bar i {
+  width: 9px;
+  height: 4px;
+}
+.hl-sobre.hl-inline {
+  min-height: clamp(200px, 40dvh, 420px);
+}
+
+@media (max-width: 480px) {
+  .hl-veil {
+    background: radial-gradient(78vw 46vh at 50% 50%, var(--night) 30%, color-mix(in srgb, var(--night) 70%, transparent) 60%, transparent 100%);
+  }
+  .hl-stage {
+    transform: scale(0.86);
+    margin: -14px 0 -10px;
+  }
+  .hl-bar i {
+    width: 11px;
+  }
+}
+
+/* Réduire les animations : rien ne bouge, la légende est déjà fixée (voir le composant). */
+@media (prefers-reduced-motion: reduce) {
+  .hl-flight,
+  .hl-shadow,
+  .hl-mini,
+  .hl-orbit-path,
+  .hl-cursor,
+  .hl-bar.is-indeterminate i {
+    animation: none !important;
+  }
+  .hl-bar.is-indeterminate i:nth-child(-n + 3) {
+    background: color-mix(in srgb, var(--brass) 60%, var(--line-strong));
+  }
+}
+
+/* ---------- Ligne d'attente (primitive Loading) ---------- */
+
+.hl-line {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-stretch: 90%;
+  letter-spacing: 0.01em;
+  animation: hl-appear 0.3s var(--ease) var(--hl-delay, 600ms) both;
+}
+.hl-line .hl-bar i {
+  width: 7px;
+  height: 4px;
+}
+.hl-line .hl-bar.is-indeterminate i {
+  animation-duration: 1.1s;
+  animation-delay: calc(var(--i) * 110ms);
+}
+
+/* Page en attente (Suspense dans la coque) : le chargeur occupe la hauteur utile. */
+.page-loading {
+  flex: 1;
+  justify-content: center;
+}
+
+/* Hôte de la scène 3D du QG : le voile de chargement s'y pose par-dessus (position absolue). */
+.qg-host {
+  position: relative;
+  min-height: clamp(460px, 74vh, 900px);
+  border-radius: var(--r-lg);
+  overflow: hidden;
+}
+@media (max-width: 899px) {
+  .qg-host {
+    min-height: clamp(360px, 62vh, 620px);
+  }
+}
+
+/* Attente de la scène 3D du QG : mêmes dimensions que la scène. */
+.qg-wait {
+  position: relative;
+  height: clamp(460px, 74vh, 900px);
+  border-radius: var(--r-lg);
+  border: 1px solid var(--line);
+  overflow: hidden;
+  background: var(--night-2);
+}
+@media (max-width: 899px) {
+  .qg-wait {
+    height: clamp(360px, 62vh, 620px);
+  }
+}

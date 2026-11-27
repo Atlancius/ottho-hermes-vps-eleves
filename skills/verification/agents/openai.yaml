@@ -1,0 +1,6 @@
+interface:
+  display_name: "Phase 7 : vérification"
+  short_description: "Contrôles réels et test sur Telegram"
+  default_prompt: "Utilise $verification pour tout vérifier."
+policy:
+  allow_implicit_invocation: false
