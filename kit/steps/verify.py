@@ -15,6 +15,7 @@ import socket
 import ssl
 import subprocess
 import sys
+import time
 import urllib.error
 import urllib.request
 
@@ -120,6 +121,23 @@ def check_docker():
 
 
 # --------------------------------------------------------------------------- cellules Hermes
+def gateway_state(cell, tries=9, pause=5):
+    """État de la gateway d'une cellule. Juste après une relance (fin de deploy), la cellule est saine avant que sa
+    gateway ait fini de démarrer : « starting » est relu toutes les 5 s pendant 40 s au plus avant de conclure ; tout
+    autre état conclut aussitôt (ERR-040 du pack Academy, 14/12/2026)."""
+    st = {}
+    for i in range(tries):
+        code, out = run(["docker", "exec", f"hermes-{cell}", "cat", "/opt/data/gateway_state.json"])
+        try:
+            st = json.loads(out)
+        except ValueError:
+            st = {}
+        if st.get("gateway_state") != "starting" or i == tries - 1:
+            break
+        time.sleep(pause)
+    return st
+
+
 def check_cells(plan, deep):
     guard = json.load(open(os.path.join(KIT, "templates", "guardrails.json")))
     for c in plan["cells"]:
@@ -138,11 +156,7 @@ def check_cells(plan, deep):
             add(f"cellule {cell}", "fail", "le dashboard de la cellule est exposé par Traefik", "retirer les labels traefik de la cellule")
         if h != "healthy":
             continue
-        code, out = run(["docker", "exec", f"hermes-{cell}", "cat", "/opt/data/gateway_state.json"])
-        try:
-            st = json.loads(out)
-        except ValueError:
-            st = {}
+        st = gateway_state(cell)
         add(f"cellule {cell}", "ok" if st.get("gateway_state") == "running" else "fail",
             f"gateway : {st.get('gateway_state', 'inconnue')} (version {st.get('code_version', '?')})")
         served = set(st.get("served_profiles") or [])

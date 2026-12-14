@@ -110,6 +110,7 @@ Pour passer une installation existante à v1.0.3 : lis les notes de version, met
 
 ## Historique
 
+- **1.4.1 (14/12/2026)** : `verify` lancé juste après `deploy` concluait à tort « gateway : starting » sur une cellule saine dont la gateway finissait de démarrer. L'état « starting » est désormais relu toutes les 5 s pendant 40 s au plus ; tout autre état conclut aussitôt. Défaut trouvé par la campagne de bout en bout de la version Academy du parcours.
 - **1.4.0 (14/12/2026)** : compatibilité Hermes v1.0.x (v1.0.3 par défaut) et portabilité tout hébergeur.
   - Cockpit : Hermes 1.0 refuse les jetons signés de l'ancien format (`sid` obligatoire, clé liée au mot de passe) et la Webapp de la gateway (image Hostinger) n'accepte plus que la connexion par cookie ou le jeton de déploiement ; le kit génère `HERMES_DASHBOARD_SESSION_TOKEN` par cellule et le cockpit le présente. Nouveau contrôle `verify` : le cockpit joint réellement chaque cellule.
   - Image Hostinger : un conteneur recréé (`deploy --update-images`, changement de compose) perdait l'accès à ses fichiers (uid de construction réappliqué par l'entrée de l'image, plus de réattribution par Hermes 1.0) ; entrée `ottho-uid-first` ajoutée, tag de l'image de cellule lié au contenu du kit.
