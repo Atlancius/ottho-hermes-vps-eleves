@@ -6,7 +6,9 @@ SRC="${1:-}"
 OH_ROOT=/opt/ottho-hermes
 
 [ "$(id -u)" -eq 0 ] || { echo "Lance en root (sudo)." >&2; exit 1; }
-[ -n "$SRC" ] && [ -f "$SRC/kit/VERSION" ] && [ -x "$SRC/kit/bin/ottho-hermes" ] || {
+# -f et non -x : un dépôt cloné sous Linux ou macOS (plugin installé par Git) n'a pas toujours le bit
+# d'exécution ; les droits sont posés plus bas (replace_dir), quel que soit le système d'origine.
+[ -n "$SRC" ] && [ -f "$SRC/kit/VERSION" ] && [ -f "$SRC/kit/bin/ottho-hermes" ] || {
   echo "Dossier source invalide : $SRC (attendu : kit/VERSION et kit/bin/ottho-hermes)." >&2; exit 1; }
 command -v python3 >/dev/null || { echo "python3 est requis (apt-get install -y python3)." >&2; exit 1; }
 

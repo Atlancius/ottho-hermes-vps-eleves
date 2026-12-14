@@ -31,13 +31,16 @@ Ce document est le **contrat d'installation** suivi par le plugin Claude Code `o
 ```json
 {
   "admin": { "url": "http://172.31.20.10:9119", "username": "cockpit", "key_hex": "<HERMES_DASHBOARD_BASIC_AUTH_SECRET en hexadécimal>",
+             "token": "<HERMES_DASHBOARD_SESSION_TOKEN de la cellule, Hermes ≥ 1.0>",
              "label": "ADMIN", "color": "#F2E5CF", "container": "hermes-admin" }
 }
 ```
 
 - `url`, `username` (= `HERMES_DASHBOARD_BASIC_AUTH_USERNAME`), `key_hex` (= `HERMES_DASHBOARD_BASIC_AUTH_SECRET`, au moins 32 caractères hexadécimaux) sont obligatoires.
 - `label` (défaut : identifiant en majuscules), `color` (`#RRGGBB`, défaut : palette fixe dans l'ordre du fichier), `container` (défaut `hermes-<id>`) sont facultatifs. Libellé et couleur peuvent aussi venir du bloc `cells:` de `organisation.yaml` (cells.json reste prioritaire).
-- Le gateway signe pour chaque requête un jeton HMAC de 60 s ; le navigateur ne voit jamais ces secrets.
+- `token` (facultatif, Hermes ≥ 1.0) : jeton de déploiement de la cellule (`HERMES_DASHBOARD_SESSION_TOKEN`, 32 à 256 caractères `A-Za-z0-9_-`). S'il est présent, le gateway le présente tel quel (en-tête Bearer, `?token=` du WebSocket) : c'est le seul accès machine accepté par la Webapp de la gateway Hermes 1.0 (image Hostinger), et il marche aussi avec le dashboard autonome. Le kit l'écrit avec `kit/lib/cockpit_cells.py`.
+- Sans `token` (Hermes < 1.0), le gateway signe pour chaque requête un jeton HMAC de 60 s avec `key_hex` (claims `sub`, `jti`, `sid`, `kind`, `exp`). Le navigateur ne voit jamais ces secrets.
+- Contrôle : `docker exec cockpit-gateway bun src/cli.ts cells-check` (code HTTP de `/api/profiles` par cellule, 200 attendu).
 
 ### `secrets/paperclip.env` (facultatif)
 

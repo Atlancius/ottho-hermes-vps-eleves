@@ -47,7 +47,7 @@ Agents personnels hors hiérarchie : rôle `perso`, cellule `perso` de préfére
 
 Écris `.ottho-hermes/plan.json` au format de [plan.md](../../references/plan.md), à partir de `choices` (phases 1-2) et de cette phase :
 - `owner_name`, `language`, `timezone` (fuseau de la personne, ex. `Europe/Paris`) ;
-- `paperclip.enabled: false` pour l'instant (décidé en phase 6) ; `cockpit.enabled: true` avec `hostname` et `native_hostname` : sur Hostinger `cockpit-<4 caractères aléatoires>` et `natif-<mêmes 4 caractères>` ; ailleurs les sous-domaines choisis par la personne.
+- `paperclip.enabled: false` pour l'instant (décidé en phase 6) ; avec un domaine, `cockpit.enabled: true` avec `hostname` et `native_hostname` : sur Hostinger `cockpit-<4 caractères aléatoires>` et `natif-<mêmes 4 caractères>` ; ailleurs les sous-domaines choisis par la personne. Sans domaine (`traefik.mode: "none"`) : `cockpit.enabled: false`.
 - **Aucun secret** dans le plan.
 
 Puis :

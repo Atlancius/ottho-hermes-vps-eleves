@@ -1,6 +1,6 @@
 ---
 name: start
-description: Parcours guidé Ottho pour installer une organisation d'agents Hermes sur un VPS (Hostinger ou autre) en 8 phases avec reprise - analyse, cellules Docker, Maître → cadres → équipe, Telegram, sécurité, Paperclip, vérification, cockpit. Déclencheurs - installer Hermes sur mon VPS, mes agents sur Telegram, reprendre l'installation.
+description: Parcours guidé Ottho pour installer une organisation d'agents Hermes (v1.0.x) sur un VPS Ubuntu ou Debian de n'importe quel hébergeur en 8 phases avec reprise - analyse, cellules Docker, Maître → cadres → équipe, Telegram, sécurité, Paperclip, vérification, cockpit. Déclencheurs - installer Hermes sur mon VPS, mes agents sur Telegram, reprendre l'installation.
 argument-hint: "[reprendre | recommencer | phase N]"
 ---
 
@@ -49,7 +49,7 @@ bash "<racine du plugin>/scripts/vps.sh" link
 
 **État** : lis `.ottho-hermes/state.json` dans le dossier courant (format : [etat.md](../../references/etat.md)).
 
-- **Absent** : annonce le parcours en 6 lignes maximum (les 8 phases, durée totale 1 h à 2 h, ce qu'il faut avoir sous la main : accès SSH au VPS, Telegram sur le téléphone, une clé ou un abonnement de fournisseur de modèle). Puis crée `.ottho-hermes/state.json` (`version: 1`, `created_at`, phase 1, `done: []`, `target`, `analysis` et `choices` vides : la cible est demandée en phase 1, ne recopie jamais les valeurs d'exemple de etat.md) et ajoute `.ottho-hermes/` au `.gitignore` si le dossier est un dépôt Git.
+- **Absent** : annonce le parcours en 6 lignes maximum (les 8 phases, durée totale 1 h à 2 h, ce qu'il faut avoir sous la main : accès SSH au VPS Ubuntu 22.04+ ou Debian 12+ de n'importe quel hébergeur, Telegram sur le téléphone, une clé ou un abonnement de fournisseur de modèle ; un nom de domaine seulement pour le cockpit et Paperclip). Puis crée `.ottho-hermes/state.json` (`version: 1`, `created_at`, phase 1, `done: []`, `target`, `analysis` et `choices` vides : la cible est demandée en phase 1, ne recopie jamais les valeurs d'exemple de etat.md) et ajoute `.ottho-hermes/` au `.gitignore` si le dossier est un dépôt Git.
 - **Présent** : affiche la phase courante et la dernière phase terminée, puis demande : reprendre, refaire une phase précise, ou recommencer (recommencer ne supprime rien sur le serveur : le kit est rejouable).
 - Argument `phase N` : saute à la phase N si les phases dont elle dépend sont faites (4 dépend de 1-3 ; 5 à 8 dépendent de 4).
 

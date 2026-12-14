@@ -71,7 +71,12 @@ else
   ok "Base déjà épinglée : $pinned"
 fi
 short="${pinned##*sha256:}"; short="${short:0:12}"
-CELL_IMAGE="ottho-hermes-cell:$short"
+# Le tag suit aussi le contenu du dossier de construction : une mise à jour du kit reconstruit l'image.
+ctx="$(cd "$OH_KIT/templates/cell" && sha256sum Dockerfile ottho-uid-first.sh | sha256sum | cut -c1-8)"
+CELL_IMAGE="ottho-hermes-cell:$short-$ctx"
+# Entrée d'origine de la base (image Hostinger : précédée de ottho-uid-first dans le compose).
+BASE_ENTRYPOINT="$(docker image inspect -f '{{join .Config.Entrypoint " "}}' "$pinned")"
+[[ "$BASE_ENTRYPOINT" =~ ^/[A-Za-z0-9/._-]+$ ]] || BASE_ENTRYPOINT=""
 if ! docker image inspect "$CELL_IMAGE" >/dev/null 2>&1; then
   info "Construction de $CELL_IMAGE (1 à 3 minutes)…"
   docker build -q --network host --build-arg "BASE_IMAGE=$pinned" -t "$CELL_IMAGE" "$OH_KIT/templates/cell" >/dev/null
@@ -132,10 +137,21 @@ for cell in "${CELLS[@]}"; do
     unset pass secret
     ok "Identifiants du dashboard interne générés"
   fi
+  # Jeton de déploiement (Hermes >= 1.0) : seul accès machine accepté par le dashboard ET par la Webapp de la
+  # gateway (image Hostinger). Lu par le cockpit (cells.json) ; ajouté aux cellules installées avant le kit 1.4.0.
+  if ! grep -q '^HERMES_DASHBOARD_SESSION_TOKEN=.' "$dash"; then
+    printf 'HERMES_DASHBOARD_SESSION_TOKEN=%s\n' "$(gen_hex 32)" >>"$dash"
+    ok "Jeton de déploiement du dashboard interne généré"
+  fi
 
   tpl="$OH_KIT/templates/cell/compose.generic.yml"
-  [ "$PROVIDER" = hostinger ] && [[ "$(plan_get hermes.image)" == *hostinger* ]] && tpl="$OH_KIT/templates/cell/compose.hostinger.yml"
-  "${PLANPY[@]}" render "$OH_PLAN" "$tpl" --cell "$cell" --var "CELL_IMAGE=$CELL_IMAGE" | write_file "$dir/docker-compose.yml" 644
+  if [ "$PROVIDER" = hostinger ] && [[ "$(plan_get hermes.image)" == *hostinger* ]]; then
+    tpl="$OH_KIT/templates/cell/compose.hostinger.yml"
+    [ -n "$BASE_ENTRYPOINT" ] || fail "Entrée de l'image Hostinger illisible ou inattendue : déploiement arrêté."
+  fi
+  compose="$("${PLANPY[@]}" render "$OH_PLAN" "$tpl" --cell "$cell" --var "CELL_IMAGE=$CELL_IMAGE" --var "BASE_ENTRYPOINT=$BASE_ENTRYPOINT")" \
+    || fail "Rendu du compose de $cell impossible."
+  printf '%s\n' "$compose" | write_file "$dir/docker-compose.yml" 644
   files="docker-compose.yml"
   if [ "$NEEDS_AGENT_BUS" = true ] && plan_get d.api_server_cells | grep -q "\"$cell\""; then
     "${PLANPY[@]}" render "$OH_PLAN" "$OH_KIT/templates/cell/compose.agentbus.yml" | write_file "$dir/docker-compose.agentbus.yml" 644
@@ -262,6 +278,24 @@ for cell in "${CELLS[@]}"; do
   wait_healthy "hermes-$cell" 420 || fail "hermes-$cell ne redevient pas sain après redémarrage."
   ok "hermes-$cell relancé avec sa configuration"
 done
+
+# ---------------------------------------------------------------- cockpit (s'il est installé)
+# La clé des jetons du cockpit dépend de la version de Hermes : rafraîchie après chaque déploiement.
+ccells=/docker/cockpit/secrets/cells.json
+if [ -f "$ccells" ] && docker inspect cockpit-gateway >/dev/null 2>&1; then
+  step "Cockpit"
+  new_cells="$(python3 "$OH_KIT/lib/cockpit_cells.py" "$OH_PLAN" "$OH_CELLS_DIR")" || fail "Raccordement du cockpit impossible (cockpit_cells.py)."
+  if printf '%s\n' "$new_cells" | cmp -s - "$ccells"; then
+    ok "Cockpit raccordé (inchangé)"
+  elif printf '%s\n' "$new_cells" | python3 -c 'import json,sys; a=json.load(sys.stdin); b=json.load(open(sys.argv[1])); sys.exit(0 if set(a)==set(b) else 1)' "$ccells"; then
+    printf '%s\n' "$new_cells" | write_file "$ccells" 600 10050:10050
+    docker restart cockpit-gateway >/dev/null
+    ok "Cockpit raccordé aux cellules mises à jour (cockpit-gateway relancé)"
+  else
+    warn "Les cellules du plan ont changé : relance « ottho-hermes cockpit » pour raccorder le cockpit."
+  fi
+  unset new_cells
+fi
 
 step "Déploiement terminé"
 info "Il reste à saisir les secrets (jetons Telegram, clé du fournisseur de modèle) :"

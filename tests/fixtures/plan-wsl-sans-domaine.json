@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "provider": "generic",
+  "owner_name": "Alex",
+  "timezone": "Europe/Paris",
+  "hermes": { "image": "nousresearch/hermes-agent", "tag": "v1.0.3" },
+  "traefik": { "mode": "none" },
+  "cells": [
+    { "id": "organisation", "label": "ORGANISATION", "subnet": "172.31.1.0/24", "mem_limit_mb": 2500 }
+  ],
+  "agents": [
+    { "id": "maitre", "profile": "maitre", "cell": "organisation", "role": "maitre", "name": "Maître",
+      "mission": "Piloter l'organisation et me rendre compte chaque matin.", "reports_to": null, "bot": true,
+      "model": { "provider": "openrouter", "model": "fournisseur/modele-fort" } },
+    { "id": "contenu", "profile": "contenu", "cell": "organisation", "role": "cadre", "name": "Contenu",
+      "mission": "Proposer des brouillons de posts.", "reports_to": "maitre", "bot": true,
+      "model": { "provider": "openrouter", "model": "fournisseur/modele-moyen" } },
+    { "id": "redac", "profile": "redac", "cell": "organisation", "role": "equipe", "name": "Rédac",
+      "mission": "Rédiger les brouillons demandés par Contenu.", "reports_to": "contenu", "bot": false,
+      "model": { "provider": "openrouter", "model": "fournisseur/modele-leger" } }
+  ],
+  "paperclip": { "enabled": false },
+  "cockpit": { "enabled": false }
+}

@@ -177,10 +177,15 @@ def check_cells(plan, deep):
             mode = out.strip().splitlines()[-1] if out.strip() else ""
             add(cat, "ok" if mode.endswith("smart") else "fail", f"approbations : {mode or 'inconnues'}",
                 "sudo ottho-hermes deploy" if not mode.endswith("smart") else "")
-            # Effet réel de la liste deny : verdict 3 = refus.
+            # Effet réel des garde-fous : verdict 3 = refus. Depuis Hermes 1.0, « rm -rf / » est refusé par le
+            # plancher de Hermes lui-même ; la liste deny du kit est donc prouvée à part, sur la lecture d'un .env.
             code, out = hx(cell, "-p", p, "approvals", "test", "--", "rm -rf /")
             add(cat, "ok" if code == 3 else "fail", "« rm -rf / » refusé par les garde-fous" if code == 3 else f"« rm -rf / » non refusé (verdict {code})",
                 "sudo ottho-hermes deploy" if code != 3 else "")
+            code, out = hx(cell, "-p", p, "approvals", "test", "--", "cat /opt/data/profiles/x/.env")
+            deny_ok = code == 3 and "*/.env*" in out
+            add(cat, "ok" if deny_ok else "fail", "liste deny du kit active (lecture d'un .env refusée)" if deny_ok
+                else f"liste deny du kit inopérante (verdict {code})", "sudo ottho-hermes deploy" if not deny_ok else "")
             code, out = hx(cell, "-p", p, "hooks", "list")
             allowed = "✓ allowed" in out and "team_perimeter" in out
             stale = "modified since approval" in out
@@ -276,6 +281,9 @@ def check_networks(plan):
 
 # --------------------------------------------------------------------------- bord public
 def check_edge(plan):
+    if plan["traefik"].get("mode") == "none":
+        add("traefik", "ok", "aucune entrée web publique (traefik.mode « none » : agents joignables par Telegram seulement)")
+        return
     code, out = run(["docker", "ps", "--format", "{{.Names}}\t{{.Image}}"])
     traefik = next((l.split("\t") for l in out.splitlines() if "traefik" in l.lower()), None)
     if not traefik:
@@ -385,6 +393,19 @@ def check_cockpit(plan):
     code, out = run(["systemctl", "is-active", "cockpit-hostd"])
     add("cockpit", "ok" if out.strip() == "active" else "fail", f"cockpit-hostd : {out.strip()}",
         "sudo systemctl status cockpit-hostd" if out.strip() != "active" else "")
+    # Effet réel du raccordement : chaque cellule répond au cockpit avec ses identifiants (jeton de déploiement
+    # depuis Hermes 1.0 ; un ancien cockpit ou des identifiants périmés donnent 401).
+    code, out = run(["docker", "exec", "cockpit-gateway", "bun", "src/cli.ts", "cells-check"], timeout=60)
+    try:
+        st = json.loads(out.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        st = {}
+    bad = {c: v for c, v in st.items() if v != 200}
+    good = bool(st) and not bad and code == 0
+    add("cockpit", "ok" if good else "fail",
+        f"cellules jointes par le cockpit ({', '.join(sorted(st))})" if good
+        else "cellules injoignables par le cockpit : " + (", ".join(f"{c} → {v}" for c, v in sorted(bad.items())) or out.strip()[-160:]),
+        "sudo ottho-hermes deploy puis sudo ottho-hermes cockpit" if not good else "")
     host = f"{plan['cockpit']['hostname']}.{plan['base_domain']}"
     code, _ = http(f"https://{host}/api/org")
     add("cockpit", "ok" if code == 401 else "fail", "API du cockpit fermée sans connexion (401)" if code == 401 else f"/api/org sans connexion → {code}")

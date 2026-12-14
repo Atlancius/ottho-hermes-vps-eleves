@@ -14,10 +14,10 @@ Objectif : zéro ✘, chaque ! expliqué, et une preuve réelle côté Telegram.
 `vps.sh run verify`. Il teste :
 - système (disque, mémoire, redémarrage en attente), Docker (réglages du démon, ports publiés, conteneurs privilégiés, socket Docker) ;
 - chaque cellule : santé, gateway unique servant tous les profils, aucun dashboard exposé, hook qui **bloque vraiment** une écriture hors périmètre, Kanban ;
-- chaque agent : SOUL, approbations `smart`, verdict de refus réel sur `rm -rf /`, hook autorisé, bot Telegram connecté ;
+- chaque agent : SOUL, approbations `smart`, verdict de refus réel sur `rm -rf /` et sur la lecture d'un `.env` (liste deny du kit), hook autorisé, bot Telegram connecté ;
 - organisation, liens entre cellules (pair enregistré, serveur API joignable et protégé par clé) ;
-- bord public : Traefik épinglé et journalisé, HTTPS valide, HSTS, redirection HTTP→HTTPS ;
-- pare-feu, fail2ban, SSH, mises à jour ; Paperclip ; cockpit (s'il est installé).
+- bord public : Traefik épinglé et journalisé, HTTPS valide, HSTS, redirection HTTP→HTTPS (rien à contrôler sans domaine, `traefik.mode: "none"`) ;
+- pare-feu, fail2ban, SSH, mises à jour ; Paperclip ; cockpit (s'il est installé : sain, service hôte, chaque cellule réellement jointe par le cockpit).
 
 ## 2. Corriger
 

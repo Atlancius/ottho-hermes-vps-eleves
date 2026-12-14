@@ -10,7 +10,7 @@
       "name": "ottho-hermes-vps",
       "source": "./",
       "description": "Installe une organisation d'agents Hermes (Maître → cadres → équipe) sur ton VPS : Telegram, sécurité, Paperclip, Cockpit Hermes.",
-      "version": "1.3.0",
+      "version": "1.4.0",
       "category": "agents"
     }
   ]

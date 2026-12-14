@@ -1,6 +1,6 @@
 ---
 name: paperclip
-description: Phase 6 du parcours Ottho Hermes VPS - demande si la personne veut Paperclip (orchestration d'agents par objectifs et budgets) et le déploie proprement derrière Traefik avec l'image du catalogue Hostinger figée par empreinte, compte admin saisi par elle, inscription fermée. Déclencheurs - installer paperclip, phase 6.
+description: Phase 6 du parcours Ottho Hermes VPS - demande si la personne veut Paperclip (orchestration d'agents par objectifs et budgets) et le déploie proprement derrière Traefik, chez tout hébergeur, avec l'image publique hvps-paperclip figée par empreinte, compte admin saisi par elle, inscription fermée. Déclencheurs - installer paperclip, phase 6.
 ---
 
 # Phase 6 — Paperclip (facultatif)
@@ -12,6 +12,7 @@ Règles : [regles.md](../../references/regles.md). Prérequis : phases 4 et 5. C
 Paperclip (https://paperclip.ing) organise des agents comme une petite entreprise : objectifs, tâches, budgets, tableau de bord web. Il complète Hermes (agents permanents sur Telegram) pour des missions ciblées. Il consomme 1,2 à 1,6 Go de mémoire.
 
 - RAM disponible < 2 Go après les cellules : déconseille-le.
+- Sans domaine (`traefik.mode: "none"`) : Paperclip n'est pas possible (HTTPS obligatoire) ; propose d'ajouter un domaine avec le skill `changement`, ou passe la phase.
 - Demande : « On installe Paperclip ? ». Non → `choices.paperclip = false`, `done += ["paperclip"]`, `phase = 7`, fin de la phase.
 
 ## 2. Préparer le plan

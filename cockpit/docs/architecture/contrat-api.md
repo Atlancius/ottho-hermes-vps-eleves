@@ -68,7 +68,7 @@ type Gap = { kind: "missing_in_org"|"missing_profile"; cell: string; profile: st
 
 ## Écrans natifs (proxy)
 
-- `/c/<cellule>/…` → dashboard Hermes natif d'une cellule de `cells.json` (identifiant `^[a-z][a-z0-9-]{0,30}$`, 404 sinon), authentifié par le cockpit avec un jeton HMAC de 60 s. Routes natives utiles : `/chat?profile=<p>&resume=<sid>`, `/sessions`, `/profiles`, `/skills?profile=<p>`, `/config?profile=<p>`, `/logs`, `/cron`, `/kanban`.
+- `/c/<cellule>/…` → dashboard Hermes natif d'une cellule de `cells.json` (identifiant `^[a-z][a-z0-9-]{0,30}$`, 404 sinon), authentifié par le cockpit avec le jeton de déploiement de la cellule (Hermes ≥ 1.0) ou un jeton HMAC de 60 s (Hermes < 1.0). Routes natives utiles : `/chat?profile=<p>&resume=<sid>`, `/sessions`, `/profiles`, `/skills?profile=<p>`, `/config?profile=<p>`, `/logs`, `/cron`, `/kanban`.
 - Refusés par le proxy (403) : `/api/env*`, `/api/hermes/update*`, `/api/local-models*`, `/api/gateway/migrate*`, installation de plugins, `DELETE /api/profiles/*`.
 
 ## Serveur (hôte) — via `cockpit-hostd`
@@ -136,7 +136,7 @@ Socket unix `/run/cockpit-hostd/hostd.sock`. Une requête par connexion : une li
 Remplace l'écran natif (terminal Hermes) dans Salons et Demander, pour tout agent `kind: "hermes"` avec `chat: true`.
 
 - WebSocket `/api/chat/ws?agent=<id>` : session cockpit exigée, `Origin` = origine publique du cockpit (sinon 403), agent inconnu ou sans conversation → 404.
-- Le serveur ouvre le canal JSON-RPC natif de la cellule (`/api/ws?token=<jeton signé 60 s>`, Hermes v0.22.2) et relaie ligne par ligne, avec filtre (`apps/gateway/src/chat-filter.ts`) :
+- Le serveur ouvre le canal JSON-RPC natif de la cellule (`/api/ws?token=<jeton de déploiement>` depuis Hermes 1.0, jeton signé de 60 s avant ; vérifié sur v0.22.2 et v1.0.3) et relaie ligne par ligne, avec filtre (`apps/gateway/src/chat-filter.ts`) :
   - client → cellule, liste blanche : `gateway.ping`, `client.capabilities`, `session.create` (profil imposé, autres paramètres retirés), `session.resume`, `prompt.submit` (texte seul, 32 000 caractères max), `session.interrupt`, `session.history`, `session.title`. Les appels sur une conversation non ouverte par la connexion sont refusés. Tout le reste répond `-32601` sans atteindre la cellule.
   - questions de l'agent (requêtes serveur → client) : `approval` et `clarify` relayées ; « always » est rabattu sur « deny » (liste blanche permanente réservée à l'écran natif). `sudo`, `secret`, `vault.*`… sont déclinées par le cockpit.
   - événements : seulement ceux des conversations de la connexion (plus `gateway.ready`, `request.cancel`).

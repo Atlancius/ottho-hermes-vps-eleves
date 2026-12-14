@@ -11,7 +11,7 @@ Commandes : `bash .ottho-hermes/vps` (`vps.sh`). Journal du kit : `vps.sh raw su
 
 | Symptôme | Preuve à lire | Cause fréquente | Correction |
 |---|---|---|---|
-| `SSH_KO` | `ssh -v <hôte> true` (dans son terminal) | clé non copiée, mauvais utilisateur, VPN bloqué par l'hébergeur | phase 1, étape 2 ; couper le VPN ; console hPanel |
+| `SSH_KO` | `ssh -v <hôte> true` (dans son terminal) | clé non copiée, mauvais utilisateur, VPN bloqué par l'hébergeur, pare-feu amont de l'hébergeur | phase 1, étape 2 ; couper le VPN ; console de secours de l'hébergeur (hPanel sur Hostinger) |
 | `sudo: a password is required` | `vps.sh check` → `SUDO_KO` | droit sudo sans mot de passe absent ou retiré | phase 1, étape 3 |
 | `prepare` : Docker trop ancien | sortie de `prepare` | paquet de la distribution | `vps.sh run prepare --install-docker` (accord) |
 | Cellule `unhealthy` | `vps.sh raw sudo -n docker logs --tail 80 hermes-<cellule>` | mémoire insuffisante (OOM), config invalide | augmenter `mem_limit_mb` (plan) puis `deploy --only <cellule>` ; `prepare --swap 2` |
@@ -21,18 +21,22 @@ Commandes : `bash .ottho-hermes/vps` (`vps.sh`). Journal du kit : `vps.sh raw su
 | `rm -rf /` non refusé | `verify` | configuration du profil écrasée à la main | `deploy` (réapplique les garde-fous) |
 | Hook « à réautoriser » | `verify` | hook modifié (mise à jour du kit) | `prepare` puis `deploy` |
 | Lien peer en échec | `verify` (serveur API ≠ 401) | cellule cible pas relancée, réseau agent-bus absent | `prepare` puis `deploy` |
-| HTTPS en échec | `verify` → `https … → ssl/net` | DNS pas encore propagé (domaine perso), limite Let's Encrypt, port 80 fermé | vérifier l'enregistrement A, UFW 80/443, attendre ; `docker logs` de Traefik |
+| HTTPS en échec | `verify` → `https … → ssl/net` | DNS pas encore propagé (domaine perso), AAAA vers une autre machine, limite Let's Encrypt, port 80 fermé (UFW ou pare-feu amont de l'hébergeur) | vérifier les enregistrements A et AAAA, UFW 80/443, la console de l'hébergeur, attendre ; `docker logs` de Traefik |
 | `security` s'arrête : « Services qui écoutent sur Internet… » | message de `security` | un service hors Docker écoute déjà (panneau, appli) | lui demander s'il doit rester joignable : `--allow-port <n>` ou `--close-others` |
 | `security` : « adaptation automatique impossible » (Traefik) | message de `security` | Traefik configuré par fichier statique ou commande en texte | adapter à la main avec elle (ajouter journal d'accès et `--ping`), rien n'a été modifié |
 | `prepare` : « Sous-réseau … en conflit » | message de `prepare` | chevauchement avec un réseau Docker ou une route (VPN, réseau privé du fournisseur) | choisir un autre `subnet` dans le plan |
 | Sites coupés après la sécurité | `vps.sh raw sudo -n docker ps` | Traefik relancé avec une erreur | restaurer le compose sauvegardé dans `/opt/ottho-hermes/backups/<date>/…` puis `docker compose up -d` dans son dossier |
-| Banni par fail2ban | elle ne peut plus se connecter depuis son IP | trop d'échecs de connexion | depuis la console hPanel : `fail2ban-client set sshd unbanip <ip>` ; ajouter `--admin-ip` en phase 5 |
-| SSH bloqué après `--ssh-keys-ok` | — | clé non chargée côté ordinateur | console hPanel : `rm /etc/ssh/sshd_config.d/10-ottho-hermes.conf && systemctl reload ssh` |
+| Banni par fail2ban | elle ne peut plus se connecter depuis son IP | trop d'échecs de connexion | depuis la console de secours de l'hébergeur : `fail2ban-client set sshd unbanip <ip>` ; ajouter `--admin-ip` en phase 5 |
+| SSH bloqué après `--ssh-keys-ok` | `ssh -v <hôte> true` : clé refusée | clé non chargée côté ordinateur | console de secours de l'hébergeur : `rm /etc/ssh/sshd_config.d/10-ottho-hermes.conf && systemctl reload ssh` |
 | Paperclip `unhealthy` | `docker logs --tail 80 paperclip` | premier démarrage long, mémoire | attendre 4 min ; augmenter `paperclip.mem_limit_mb` |
 | Journal Hermes : « API server is network-accessible … terminal backend is 'local' » | `docker logs` d'une cellule reliée | avertissement normal des cellules reliées par `hermes peer` | rien à faire : port interne seulement, clé obligatoire, garde-fous actifs (risque accepté) |
 | Journal Hermes : « Plugin 'basic' tried to register dashboard-auth provider … ignoring it » | `docker logs` | message d'information du dashboard interne | rien à faire |
 | Cockpit : lien d'inscription expiré | — | lien valable 24 h, une seule fois | `vps.sh cmd cockpit-enroll` (elle le lance) |
+| Cockpit vide (ni profils, ni SOUL, ni discussion) ; `verify` : « cellules injoignables par le cockpit … 401 » | `verify` | cellules passées à Hermes 1.0 avec un kit antérieur à 1.4.0 (jetons signés refusés, Webapp de l'image Hostinger) | mettre le kit à jour (`vps.sh upload`), `vps.sh run deploy` (ajoute le jeton de déploiement) puis `vps.sh run cockpit` |
+| Cellule Hostinger `unhealthy` après `deploy --update-images` ; journal : « Permission denied » sur `/opt/data/…` | `docker logs` de la cellule | kit antérieur à 1.4.0 : conteneur recréé avec l'uid de construction de l'image | kit 1.4.0 (`vps.sh upload`) puis `vps.sh run deploy` : l'entrée `ottho-uid-first` remet les fichiers au bon uid |
+| Modèle Hostinger AI Router « logged out » | `docker exec -u hermes hermes-<cellule> hermes -p <profil> auth status hostinger-router` | clé saisie sous `NEXOS_API_KEY` (lue seulement avant Hermes 1.0) | `vps.sh cmd secret model AI_ROUTER_API_KEY` |
+| `upload` : « Dossier source invalide » | sortie de `upload` | kit antérieur à 1.4.0 installé depuis un clone Linux ou macOS (bit d'exécution absent) | mettre le plugin à jour |
 
-Retour arrière général : chaque fichier modifié par le kit est sauvegardé dans `/opt/ottho-hermes/backups/<horodatage>/<chemin d'origine>`. Restaurer = recopier le fichier, puis relancer le service concerné (`docker compose up -d` dans son dossier). Sur Hostinger, l'instantané hPanel reste le filet complet.
+Retour arrière général : chaque fichier modifié par le kit est sauvegardé dans `/opt/ottho-hermes/backups/<horodatage>/<chemin d'origine>`. Restaurer = recopier le fichier, puis relancer le service concerné (`docker compose up -d` dans son dossier). L'instantané du VPS (hPanel sur Hostinger, console de l'hébergeur ailleurs) reste le filet complet.
 
 Après correction : `vps.sh run verify`, et un vrai message Telegram si un agent était en cause.

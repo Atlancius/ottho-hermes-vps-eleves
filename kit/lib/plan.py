@@ -93,14 +93,16 @@ def validate(p):
     if p.get("provider") not in ("hostinger", "generic"):
         errs.append("provider : hostinger ou generic")
     bd = p.get("base_domain") or ""
-    if not re.match(r"^(?=.{4,200}$)([a-z0-9-]+\.)+[a-z]{2,}$", bd):
-        errs.append("base_domain invalide (ex. srv123456.hstgr.cloud ou mondomaine.fr)")
+    tr_mode = (p.get("traefik") or {}).get("mode")
+    # Sans entrée web (traefik.mode « none ») : agents sur Telegram seulement, aucun domaine nécessaire.
+    if (bd or tr_mode != "none") and not re.match(r"^(?=.{4,200}$)([a-z0-9-]+\.)+[a-z]{2,}$", bd):
+        errs.append("base_domain invalide (ex. mondomaine.fr ou srv123456.hstgr.cloud) ; sans domaine : traefik.mode « none »")
     h = p.get("hermes") or {}
     if not h.get("image") or not re.match(r"^[a-z0-9./_-]+$", h.get("image", "")):
         errs.append("hermes.image invalide")
     hostinger_image = (h.get("image") or "").startswith("ghcr.io/hostinger/")
     if not re.match(r"^v?\d+\.\d+\.\d+$", h.get("tag") or "") and not (hostinger_image and h.get("tag") == "latest"):
-        errs.append("hermes.tag doit être une version (ex. v0.22.2) ; « latest » seulement pour l'image Hostinger (figée par empreinte au déploiement)")
+        errs.append("hermes.tag doit être une version (ex. v1.0.3) ; « latest » seulement pour l'image Hostinger (figée par empreinte au déploiement)")
     cells = p.get("cells") or []
     if not 1 <= len(cells) <= 8:
         errs.append("entre 1 et 8 cellules")
@@ -216,8 +218,10 @@ def validate(p):
             if not ID_RE.match(ck.get(k) or ""):
                 errs.append(f"cockpit.{k} invalide (sous-domaine simple)")
     tr = p.get("traefik") or {}
-    if tr.get("mode") not in ("install", "reuse"):
-        errs.append("traefik.mode : install ou reuse")
+    if tr.get("mode") not in ("install", "reuse", "none"):
+        errs.append("traefik.mode : install, reuse ou none")
+    if tr.get("mode") == "none" and (ck.get("enabled") or pc.get("enabled")):
+        errs.append("cockpit et Paperclip passent par HTTPS : traefik.mode install ou reuse, avec un domaine")
     if tr.get("mode") == "install" and not re.match(r"^[^@\s]+@[^@\s]+\.[a-z]{2,}$", p.get("acme_email") or ""):
         errs.append("acme_email requis pour installer Traefik (certificats Let's Encrypt)")
     return errs
@@ -328,7 +332,7 @@ def render(p, template_path, cell_id=None, extra=None):
     """Remplace @@CLE@@ ; toute clé inconnue fait échouer le rendu (pas de trou silencieux)."""
     d = derive(p)
     values = {
-        "BASE_DOMAIN": p["base_domain"],
+        "BASE_DOMAIN": p.get("base_domain") or "",
         "HERMES_IMAGE": p["hermes"]["image"],
         "HERMES_TAG": p["hermes"]["tag"],
         "TZ": p.get("timezone") or "Etc/UTC",

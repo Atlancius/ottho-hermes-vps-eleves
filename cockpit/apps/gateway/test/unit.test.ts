@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { base32Decode, base32Encode, hotp, verifyTotp } from "../src/totp";
 import { denied, scrubListing } from "../src/proxy";
-import { mintCellToken } from "../src/cells";
+import { cellBearer, mintCellToken } from "../src/cells";
 import { createHmac } from "node:crypto";
 
 describe("TOTP", () => {
@@ -51,7 +51,22 @@ describe("jeton de cellule (format du fournisseur basic de Hermes)", () => {
     expect(createHmac("sha256", Buffer.from(key, "hex")).update(raw).digest().equals(sig)).toBe(true);
     const payload = JSON.parse(raw.toString());
     expect(payload.kind).toBe("access"); expect(payload.sub).toBe("cockpit");
+    // Hermes ≥ 1.0 : un jeton sans sid est traité comme révoqué ; jti distingue chaque jeton.
+    expect(typeof payload.sid).toBe("string"); expect(payload.sid.length).toBeGreaterThan(10);
+    expect(payload.jti).not.toBe(JSON.parse(Buffer.from(mintCellToken({ url: "http://x", username: "cockpit", key_hex: key }).replace(/-/g, "+").replace(/_/g, "/"), "base64").subarray(0, -32).toString()).jti);
     expect(t.length % 4).toBe(0);
+  });
+});
+
+describe("jeton présenté à la cellule", () => {
+  test("Hermes ≥ 1.0 : le jeton de déploiement est présenté tel quel", () => {
+    const token = "a".repeat(64);
+    expect(cellBearer({ url: "http://x", username: "cockpit", key_hex: "00".repeat(32), token })).toBe(token);
+  });
+  test("sans jeton de déploiement : jeton signé (Hermes < 1.0)", () => {
+    const t = cellBearer({ url: "http://x", username: "cockpit", key_hex: "00".repeat(32) });
+    expect(t.length % 4).toBe(0);
+    expect(t).not.toBe("a".repeat(64));
   });
 });
 

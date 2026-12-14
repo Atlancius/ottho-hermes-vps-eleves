@@ -21,7 +21,8 @@ def load(name):
 
 class Validation(unittest.TestCase):
     def test_fixtures_valides(self):
-        for name in ("plan-deux-cellules.json", "plan-une-cellule.json"):
+        for name in ("plan-deux-cellules.json", "plan-une-cellule.json", "plan-wsl.json", "plan-wsl-hostinger.json",
+                     "plan-wsl-sans-domaine.json"):
             self.assertEqual(planlib.validate(load(name)), [], name)
 
     def assertInvalid(self, p, fragment):
@@ -111,6 +112,22 @@ class Validation(unittest.TestCase):
             planlib.render(p, os.path.join(TPL, "cell", "compose.generic.yml"), "organisation",
                            ["CELL_IMAGE=x:y\n    privileged: true"])
 
+    def test_sans_domaine_telegram_seul(self):
+        # Tout hébergeur, sans nom de domaine : agents sur Telegram seulement (traefik.mode « none »).
+        p = load("plan-une-cellule.json")
+        del p["base_domain"]
+        p["traefik"] = {"mode": "none"}
+        p["cockpit"] = {"enabled": False}
+        self.assertEqual(planlib.validate(planlib.normalize(p)), [])
+        p["cockpit"] = {"enabled": True, "hostname": "cockpit", "native_hostname": "natif"}
+        self.assertInvalid(p, "cockpit et Paperclip passent par HTTPS")
+        p = load("plan-une-cellule.json")
+        del p["base_domain"]
+        self.assertInvalid(p, "base_domain")  # Traefik installé : un domaine reste obligatoire
+
+    def test_version_hermes_par_defaut(self):
+        self.assertEqual(load("plan-une-cellule.json")["hermes"]["tag"], "v1.0.3")
+
     def test_cadre_rend_compte_au_maitre(self):
         p = load("plan-une-cellule.json")
         p["agents"][1]["reports_to"] = "redac"
@@ -151,7 +168,8 @@ class Rendu(unittest.TestCase):
         for name, tpl in (("plan-deux-cellules.json", "compose.hostinger.yml"), ("plan-une-cellule.json", "compose.generic.yml")):
             p = load(name)
             cell = p["cells"][0]["id"]
-            out = planlib.render(p, os.path.join(TPL, "cell", tpl), cell, ["CELL_IMAGE=ottho-hermes-cell:abc"])
+            out = planlib.render(p, os.path.join(TPL, "cell", tpl), cell,
+                                 ["CELL_IMAGE=ottho-hermes-cell:abc", "BASE_ENTRYPOINT=/entrypoint.sh"])
             self.assertNotIn("@@", out)
             self.assertIn(f"container_name: hermes-{cell}", out)
             self.assertNotIn("ports:", out)  # jamais de port publié
@@ -165,8 +183,12 @@ class Rendu(unittest.TestCase):
         import yaml
         p = load("plan-deux-cellules.json")
         for tpl in ("compose.hostinger.yml", "compose.generic.yml"):
-            doc = yaml.safe_load(planlib.render(p, os.path.join(TPL, "cell", tpl), "equipes", ["CELL_IMAGE=x:y"]))
+            doc = yaml.safe_load(planlib.render(p, os.path.join(TPL, "cell", tpl), "equipes",
+                                                ["CELL_IMAGE=x:y", "BASE_ENTRYPOINT=/entrypoint.sh"]))
             svc = doc["services"]["hermes"]
+            if tpl == "compose.hostinger.yml":
+                # Image Hostinger : uid de la cellule posé avant l'entrée de l'image (conteneur recréé).
+                self.assertEqual(svc["entrypoint"], ["/usr/local/sbin/ottho-uid-first", "/entrypoint.sh"])
             self.assertEqual(svc["networks"]["cockpit-bus"]["ipv4_address"], "172.31.20.11")
             self.assertIn("no-new-privileges:true", svc["security_opt"])
             self.assertNotIn("/var/run/docker.sock", json.dumps(svc))

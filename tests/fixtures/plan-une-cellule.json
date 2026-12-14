@@ -4,7 +4,7 @@
   "base_domain": "agents.exemple.fr",
   "acme_email": "moi@exemple.fr",
   "owner_name": "Alex",
-  "hermes": { "image": "nousresearch/hermes-agent", "tag": "v0.22.2" },
+  "hermes": { "image": "nousresearch/hermes-agent", "tag": "v1.0.3" },
   "traefik": { "mode": "install" },
   "cells": [
     { "id": "organisation", "subnet": "172.31.1.0/24", "mem_limit_mb": 2000 }

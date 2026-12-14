@@ -14,6 +14,7 @@ OH_LOG_DIR="/var/log/ottho-hermes"
 OH_RUN_ID="$(date -u +%Y%m%dT%H%M%SZ)"
 OH_DOCKER_ROOT="${OH_DOCKER_ROOT:-/docker}"
 OH_CELLS_DIR="$OH_DOCKER_ROOT/cells"
+# shellcheck disable=SC2034  # utilisé par les étapes qui sourcent ce fichier
 OH_SHARED_DIR="$OH_CELLS_DIR/_shared"
 
 if [ -t 1 ]; then
@@ -37,6 +38,7 @@ on_error() {
   local code=$? line=${1:-?}
   # Dans une sous-commande $(…), on laisse le shell principal décider : pas de message en double.
   [ "${BASH_SUBSHELL:-0}" -gt 0 ] && exit "$code"
+  # shellcheck disable=SC1112  # apostrophes typographiques voulues
   printf ' %s✘%s Échec ligne %s (code %s). Rien d’autre n’a été modifié après ce point.\n' "$C_FAIL" "$C_END" "$line" "$code" >&2
   _oh_log FAIL "ligne $line code $code"
   exit "$code"

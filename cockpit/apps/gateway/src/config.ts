@@ -33,7 +33,9 @@ export const env = Env.parse(process.env);
 export const secureCookies = env.COCKPIT_PUBLIC_ORIGIN.startsWith("https://");
 
 // ---------- Cellules (cells.json) ----------
-// { "<id>": { "url", "username", "key_hex", "label"?, "color"?, "container"? } } : 1 à 8 cellules.
+// { "<id>": { "url", "username", "key_hex", "token"?, "label"?, "color"?, "container"? } } : 1 à 8 cellules.
+// token : jeton de déploiement de la cellule (HERMES_DASHBOARD_SESSION_TOKEN, Hermes ≥ 1.0), accepté tel quel
+// par le dashboard comme par la Webapp de la gateway ; key_hex : clé des jetons signés (Hermes < 1.0).
 
 export const CELL_ID_RE = /^[a-z][a-z0-9-]{0,30}$/;
 export const MAX_CELLS = 8;
@@ -44,12 +46,13 @@ const Cell = z.object({
   url: z.string().url(),
   username: z.string().min(1),
   key_hex: z.string().regex(/^[0-9a-f]{32,}$/),
+  token: z.string().regex(/^[A-Za-z0-9_-]{32,256}$/).optional(),
   label: z.string().min(1).max(24).optional(),
   color: z.string().regex(/^#[0-9A-Fa-f]{6}$/).optional(),
   container: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/).optional(),
 });
 export type CellId = string;
-export type CellSecret = { url: string; username: string; key_hex: string };
+export type CellSecret = { url: string; username: string; key_hex: string; token?: string };
 export type CellMeta = { id: CellId; label: string; color: string; container: string; index: number };
 export type CellEntry = { secret: CellSecret; meta: CellMeta; explicit: { label: boolean; color: boolean } };
 
@@ -64,7 +67,7 @@ export function parseCells(raw: unknown): Map<CellId, CellEntry> {
     if (!p.success) { console.warn(`cells.json : cellule ${id} invalide (${p.error.issues.map((i) => i.path.join(".")).join(", ")})`); continue; }
     const index = out.size;
     out.set(id, {
-      secret: { url: p.data.url.replace(/\/+$/, ""), username: p.data.username, key_hex: p.data.key_hex },
+      secret: { url: p.data.url.replace(/\/+$/, ""), username: p.data.username, key_hex: p.data.key_hex, token: p.data.token },
       meta: { id, index, label: p.data.label ?? id.toUpperCase(), color: p.data.color ?? CELL_PALETTE[index % CELL_PALETTE.length]!, container: p.data.container ?? `hermes-${id}` },
       explicit: { label: !!p.data.label, color: !!p.data.color },
     });

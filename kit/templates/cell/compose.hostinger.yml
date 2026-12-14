@@ -1,14 +1,17 @@
 # Cellule Hermes @@CELL_LABEL@@ — générée par le kit Ottho Hermes VPS sur l'image Hostinger du catalogue
 # Docker Manager (ghcr.io/hostinger/hvps-hermes-agent, épinglée par empreinte). Ne pas éditer à la main :
 # modifier le plan puis relancer `ottho-hermes deploy`. Aucun secret ici (voir .env.dashboard, 600 root).
-# L'entrée de l'image Hostinger lance elle-même `gateway run` et le dashboard (port 4860, identifiants
-# ADMIN_USERNAME / ADMIN_PASSWORD / DASHBOARD_AUTH_SECRET lus dans .env.dashboard).
+# L'entrée de l'image Hostinger lance elle-même `gateway run` et, depuis Hermes 1.0, la Webapp de la gateway
+# sur le port 4860 (identifiants ADMIN_USERNAME / ADMIN_PASSWORD / DASHBOARD_AUTH_SECRET et jeton de
+# déploiement HERMES_DASHBOARD_SESSION_TOKEN lus dans .env.dashboard). ottho-uid-first donne d'abord à
+# l'utilisateur hermes l'uid de la cellule : sinon un conteneur recréé perd l'accès à ses propres fichiers.
 name: cell-@@CELL@@
 services:
   hermes:
     image: @@CELL_IMAGE@@
     container_name: hermes-@@CELL@@
     restart: unless-stopped
+    entrypoint: [/usr/local/sbin/ottho-uid-first, @@BASE_ENTRYPOINT@@]
     env_file:
       - .env.dashboard
     environment:

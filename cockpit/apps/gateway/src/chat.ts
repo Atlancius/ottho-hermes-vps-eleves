@@ -1,5 +1,5 @@
 import type { ServerWebSocket } from "bun";
-import { cell, mintCellToken } from "./cells";
+import { cell, cellBearer } from "./cells";
 import { audit } from "./db";
 import { fromClient, fromUpstream, type ChatState, type Out } from "./chat-filter";
 
@@ -39,7 +39,7 @@ export const chatWsHandlers = {
     const c = cell(ws.data.cellId);
     if (!c) { ws.close(1011, "cellule inconnue"); return; }
     // Jeton de 60 s vérifié une seule fois, à l'ouverture du canal (même vérification que l'API REST native).
-    const url = `${c.url.replace(/^http/, "ws")}/api/ws?token=${encodeURIComponent(mintCellToken(c))}`;
+    const url = `${c.url.replace(/^http/, "ws")}/api/ws?token=${encodeURIComponent(cellBearer(c))}`;
     const up = new WebSocket(url, { headers: { Origin: c.url } } as unknown as string[]);
     ws.data.upstream = up;
     up.onopen = () => { for (const m of ws.data.queue) relay(ws, fromClient(ws.data.st, m)); ws.data.queue = []; };

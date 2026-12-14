@@ -94,6 +94,20 @@ def public_ip():
     return m.group(1) if code == 0 and m else None
 
 
+def is_private(ip):
+    import ipaddress
+    try:
+        return ipaddress.ip_address(ip).is_private if ip else None
+    except ValueError:
+        return None
+
+
+def ipv6_global():
+    """Le serveur a-t-il une IPv6 publique ? (un enregistrement AAAA erroné fait échouer Let's Encrypt)."""
+    code, out = run(["ip", "-6", "addr", "show", "scope", "global"])
+    return code == 0 and "inet6" in out
+
+
 def reverse_dns(ip):
     if not ip:
         return None
@@ -169,17 +183,24 @@ def docker_info():
     }
 
 
+KIT_DIRS = ("/docker/cells/", "/docker/paperclip", "/docker/cockpit", "/docker/traefik")
+
+
 def hostinger(dock, ip, rdns, hostname):
-    signals = []
+    """VPS Hostinger ou non. Seuls des signaux forts décident (DNS inverse, DMI, projets du catalogue Docker
+    Manager) : un nom d'hôte « srvNNNN » existe chez d'autres hébergeurs, et l'image Paperclip publique de
+    Hostinger est aussi installée par le kit sur n'importe quel VPS (elle ne prouve donc rien)."""
+    strong, weak = [], []
     if re.match(r"^srv\d{5,}", hostname or ""):
-        signals.append("hostname srvNNNN")
+        weak.append("hostname srvNNNN")
     if rdns and rdns.endswith(".hstgr.cloud"):
-        signals.append("reverse DNS *.hstgr.cloud")
+        strong.append("reverse DNS *.hstgr.cloud")
     vendor = (read("/sys/class/dmi/id/sys_vendor") + " " + read("/sys/class/dmi/id/product_name")).strip()
     if re.search(r"hostinger", vendor, re.I):
-        signals.append("DMI Hostinger")
-    if any("hostinger" in (c.get("image") or "") for c in dock.get("containers", [])):
-        signals.append("images ghcr.io/hostinger")
+        strong.append("DMI Hostinger")
+    if any("ghcr.io/hostinger/" in (c.get("image") or "") and not (c.get("compose_dir") or "").startswith(KIT_DIRS)
+           for c in dock.get("containers", [])):
+        strong.append("images ghcr.io/hostinger (catalogue Docker Manager)")
     traefik_host = None
     projects = []
     for env in glob.glob("/docker/*/.env"):
@@ -187,15 +208,16 @@ def hostinger(dock, ip, rdns, hostname):
         if th:
             traefik_host = traefik_host or th
             if th.endswith(".hstgr.cloud"):
-                signals.append("TRAEFIK_HOST *.hstgr.cloud")
+                strong.append("TRAEFIK_HOST *.hstgr.cloud")
         d = os.path.dirname(env)
         if re.match(r"^.+-[a-z0-9]{4}$", os.path.basename(d)):
             projects.append(os.path.basename(d))
     if not traefik_host and rdns and rdns.endswith(".hstgr.cloud"):
         traefik_host = rdns
     return {
-        "detected": len(set(signals)) >= 1,
-        "signals": sorted(set(signals)),
+        "detected": bool(strong),
+        "signals": sorted(set(strong)),
+        "weak_signals": sorted(set(weak)),
         "traefik_host": traefik_host,
         "docker_manager_projects": sorted(projects),
     }
@@ -338,7 +360,10 @@ def main():
     report = {
         "schema": 1,
         "system": sysinfo,
-        "network": {"public_ip_present": bool(ip), "reverse_dns": rdns},
+        # Adresse de sortie : à mettre dans les enregistrements DNS A (domaine hors Hostinger). Derrière un NAT
+        # (adresse privée), l'IP publique se lit dans la console de l'hébergeur.
+        "network": {"public_ip_present": bool(ip), "source_ip": ip, "source_ip_private": is_private(ip),
+                    "ipv6_global": ipv6_global(), "reverse_dns": rdns},
         "hostinger": hostinger(dock, ip, rdns, sysinfo["hostname"]),
         "docker": dock,
         "hermes": hermes(dock) if dock.get("running") else [],

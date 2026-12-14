@@ -105,7 +105,13 @@ except Exception: print("")')"
   model)
     need_tty
     var="${1:?usage : secret model <VARIABLE> [cellule]}"; only="${2:-}"
-    [[ "$var" =~ ^[A-Z][A-Z0-9_]{1,40}_(API_KEY|KEY|TOKEN)$ ]] || fail "Nom de variable inattendu : $var (ex. OPENROUTER_API_KEY, ANTHROPIC_API_KEY, OPENAI_API_KEY, NEXOS_API_KEY)."
+    [[ "$var" =~ ^[A-Z][A-Z0-9_]{1,40}_(API_KEY|KEY|TOKEN)$ ]] || fail "Nom de variable inattendu : $var (ex. OPENROUTER_API_KEY, ANTHROPIC_API_KEY, OPENAI_API_KEY, AI_ROUTER_API_KEY)."
+    # Hostinger AI Router : depuis Hermes 1.0, le fournisseur hostinger-router ne lit que AI_ROUTER_API_KEY dans
+    # le .env d'un profil (NEXOS_API_KEY n'est repris que par l'entrée de l'image, depuis l'environnement).
+    if [ "$var" = NEXOS_API_KEY ]; then
+      var=AI_ROUTER_API_KEY
+      info "NEXOS_API_KEY est enregistrée sous AI_ROUTER_API_KEY (nom lu par Hermes 1.0 pour hostinger-router)."
+    fi
     ask_hidden "Valeur de $var"
     val="$REPLY_SECRET"; unset REPLY_SECRET
     [ "${#val}" -ge 16 ] || fail "Clé trop courte : rien n'a été modifié."
@@ -141,6 +147,7 @@ except Exception: print("")')"
     install -d -m 755 "$dir"
     envf="$dir/.env.admin"
     [ -f "$envf" ] || install -m 600 /dev/null "$envf"
+    # shellcheck disable=SC1112  # apostrophes typographiques voulues
     printf 'Nom affiché de l’administrateur : ' >/dev/tty; IFS= read -r name </dev/tty
     printf 'E-mail de connexion : ' >/dev/tty; IFS= read -r email </dev/tty
     [[ "$email" =~ ^[^@[:space:]]+@[^@[:space:]]+\.[a-z]{2,}$ ]] || fail "E-mail invalide."

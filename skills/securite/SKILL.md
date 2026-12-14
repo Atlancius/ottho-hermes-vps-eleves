@@ -1,6 +1,6 @@
 ---
 name: securite
-description: Phase 5 du parcours Ottho Hermes VPS - durcit le serveur sans risque de blocage - Traefik épinglé et journalisé avec TLS strict, pare-feu UFW (et pare-feu Hostinger en option), fail2ban, SSH par clé uniquement, mises à jour de sécurité automatiques, réglages noyau, audit des conteneurs. Déclencheurs - sécuriser mon VPS, traefik, pare-feu, phase 5.
+description: Phase 5 du parcours Ottho Hermes VPS - durcit le serveur sans risque de blocage, chez tout hébergeur - Traefik épinglé et journalisé avec TLS strict (si domaine), pare-feu UFW (et pare-feu hPanel en option sur Hostinger), fail2ban, SSH par clé uniquement, mises à jour de sécurité automatiques, réglages noyau, audit des conteneurs. Déclencheurs - sécuriser mon VPS, traefik, pare-feu, phase 5.
 ---
 
 # Phase 5 — Sécurité
@@ -13,16 +13,16 @@ Règles : [regles.md](../../references/regles.md). Prérequis : phase 4 faite. C
 
 | Partie | Effet | Coupure possible |
 |---|---|---|
-| `traefik` | version épinglée, journal d'accès JSON, santé locale, TLS ≥ 1.2 strict, en-têtes de sécurité ; installé si absent | Traefik relancé : quelques secondes sans HTTPS |
+| `traefik` | version épinglée, journal d'accès JSON, santé locale, TLS ≥ 1.2 strict, en-têtes de sécurité ; installé si absent ; rien avec `traefik.mode: "none"` | Traefik relancé : quelques secondes sans HTTPS |
 | `ufw` | entrant refusé sauf SSH, 80, 443 (la règle SSH est posée **avant** l'activation) | non |
 | `fail2ban` | bannit les IP qui échouent en SSH et sur les connexions des sites du kit | non |
 | `ssh` | connexion par clé uniquement | non, si une clé fonctionne (contrôle ci-dessous) |
 | `updates` | mises à jour de sécurité quotidiennes | non |
 | `sysctl` | réglages réseau du noyau | non |
 | `docker` | audit : conteneur privilégié, socket Docker monté, ports publiés | non (constat) |
-| `hostinger` | pare-feu hPanel, facultatif | non |
+| `hostinger` | pare-feu hPanel, facultatif, Hostinger seulement (ailleurs, un pare-feu amont se règle dans la console de l'hébergeur : SSH, 80 et 443 ouverts) | non |
 
-Domaine personnel (hors Hostinger) : vérifie avant tout que chaque sous-domaine pointe vers le serveur (`nslookup <sous-domaine>` ou `dig +short`), sinon les certificats échoueront.
+Domaine personnel (hors Hostinger) : vérifie avant tout que chaque sous-domaine pointe vers le serveur (`nslookup <sous-domaine>` ou `dig +short`, A et AAAA) et qu'un éventuel pare-feu de l'hébergeur laisse passer 80 et 443, sinon les certificats échoueront.
 
 ## 2. Appliquer
 
@@ -37,8 +37,8 @@ Ports publiés directement par Docker signalés : ils échappent à UFW. Expliqu
 ## 3. SSH par clé uniquement (sans se bloquer)
 
 1. Vérifie qu'une connexion par clé marche **maintenant** : `vps.sh check` (sans mot de passe) en mode SSH ; en mode local, demande-lui de tester `ssh <hôte> true` depuis son ordinateur.
-2. Préviens : après ce réglage, plus de connexion par mot de passe. Le terminal du navigateur hPanel (Hostinger) reste un accès de secours.
-3. Après accord : `vps.sh run security --only ssh --ssh-keys-ok`, puis reteste immédiatement `vps.sh check`. Échec : `sudo rm /etc/ssh/sshd_config.d/10-ottho-hermes.conf && sudo systemctl reload ssh` depuis la session encore ouverte ou la console hPanel.
+2. Préviens : après ce réglage, plus de connexion par mot de passe. La console de secours de l'hébergeur (hPanel → Terminal du navigateur sur Hostinger, console série ou VNC ailleurs) reste un accès de secours : vérifie qu'elle sait l'ouvrir.
+3. Après accord : `vps.sh run security --only ssh --ssh-keys-ok`, puis reteste immédiatement `vps.sh check`. Échec : `sudo rm /etc/ssh/sshd_config.d/10-ottho-hermes.conf && sudo systemctl reload ssh` depuis la session encore ouverte ou la console de secours de l'hébergeur.
 
 ## 4. Pare-feu Hostinger (facultatif, Hostinger seulement)
 

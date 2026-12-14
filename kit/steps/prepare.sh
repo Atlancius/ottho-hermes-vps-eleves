@@ -27,10 +27,18 @@ version_ge() { [ "$(printf '%s\n%s\n' "$2" "$1" | sort -V | sed -n 1p)" = "$2" ]
 
 step "Système"
 . /etc/os-release
-case "$ID:${VERSION_ID%%.*}" in
-  ubuntu:22|ubuntu:24|ubuntu:26|debian:12|debian:13) ok "$PRETTY_NAME pris en charge" ;;
-  *) fail "$PRETTY_NAME n'est pas pris en charge (Ubuntu 22.04+, Debian 12+)." ;;
+# Ubuntu 22.04 ou plus récent (versions intermédiaires comprises), Debian 12 ou plus récent : tout hébergeur.
+os_major="${VERSION_ID%%.*}"
+case "$ID" in
+  ubuntu) min_major=22 ;;
+  debian) min_major=12 ;;
+  *) min_major="" ;;
 esac
+if [ -n "$min_major" ] && [[ "$os_major" =~ ^[0-9]+$ ]] && [ "$os_major" -ge "$min_major" ]; then
+  ok "$PRETTY_NAME pris en charge"
+else
+  fail "$PRETTY_NAME n'est pas pris en charge (Ubuntu 22.04+, Debian 12+)."
+fi
 export DEBIAN_FRONTEND=noninteractive
 missing=()
 for c in curl python3 ss systemd-run; do command -v "$c" >/dev/null || missing+=("$c"); done

@@ -63,7 +63,7 @@ apt_ensure() {
 }
 
 # Hôtes publics du kit (cockpit, écrans natifs, Paperclip) : servent aux règles fail2ban.
-BASE="$(plan_get base_domain)"
+BASE="$(plan_get base_domain 2>/dev/null || true)"
 HOSTS=()
 [ "$(plan_get cockpit.enabled)" = true ] && HOSTS+=("$(plan_get cockpit.hostname).$BASE" "$(plan_get cockpit.native_hostname).$BASE")
 [ "$(plan_get paperclip.enabled)" = true ] && HOSTS+=("$(plan_get paperclip.hostname).$BASE")
@@ -73,7 +73,10 @@ traefik_container() {
   docker ps --format '{{.Names}} {{.Image}}' | awk 'tolower($2) ~ /traefik/ && !f {print $1; f = 1}'
 }
 
-if want traefik; then
+if want traefik && [ "$(plan_get traefik.mode)" = none ]; then
+  step "Traefik (entrée HTTPS)"
+  info "traefik.mode « none » : aucune entrée web publique (agents joignables par Telegram seulement). Rien à installer."
+elif want traefik; then
   step "Traefik (entrée HTTPS)"
   # La santé de Traefik écoute sur 127.0.0.1:8080 : ce port ne doit pas être pris par un autre programme.
   holder="$(ss -Htlnp 'sport = :8080' 2>/dev/null | grep -o 'users:(("[^"]*' | sed 's/users:(("//' | sort -u | grep -v '^traefik$' || true)"
@@ -252,14 +255,18 @@ if want ufw; then
   step "Pare-feu (UFW)"
   apt_ensure ufw
   # Services hors Docker qui écoutent déjà sur Internet : le pare-feu les couperait sans prévenir.
+  # Adresses de l'interface de boucle locale (127.x, ::1, mais aussi celles que certains environnements y
+  # ajoutent, ex. 10.255.255.254 du DNS de WSL) : jamais joignables depuis Internet, donc ignorées.
+  lo_addrs=" $(ip -o addr show dev lo 2>/dev/null | awk '{split($4, a, "/"); printf "%s ", a[1]}')"
   others=()
   while read -r port proc; do
     case " ${SSH_PORTS[*]} 80 443 ${ALLOW_PORTS[*]:-} " in *" $port "*) continue ;; esac
     [ "$proc" = docker-proxy ] && continue   # ports publiés par Docker : traités plus bas
     others+=("$port ($proc)")
-  done < <(ss -Htlnp 2>/dev/null | awk '{
+  done < <(ss -Htlnp 2>/dev/null | awk -v lo="$lo_addrs" '{
       n = split($4, a, ":"); port = a[n]; addr = substr($4, 1, length($4) - length(port) - 1)
-      if (addr ~ /^(127\.|\[::1\]|::1)/) next
+      sub(/%.*$/, "", addr); bare = addr; gsub(/^\[|\]$/, "", bare)
+      if (addr ~ /^(127\.|\[::1\]|::1)/ || index(lo, " " bare " ")) next
       proc = "?"; if (match($0, /users:\(\("[^"]+/)) proc = substr($0, RSTART + 9, RLENGTH - 9)
       print port, proc }' | sort -u -k1,1n)
   if [ ${#others[@]} -gt 0 ] && [ "$CLOSE_OTHERS" -ne 1 ]; then
@@ -278,13 +285,14 @@ if want ufw; then
       ufw status | grep -qE "^$p/tcp .*ALLOW" || { ufw --force disable >/dev/null; fail "Règle SSH $p absente : pare-feu désactivé par sécurité."; }
     done
     ok "UFW actif : SSH ${SSH_PORTS[*]}, 80, 443${ALLOW_PORTS[*]:+, ${ALLOW_PORTS[*]}}"
+    info "Si ton hébergeur filtre aussi en amont (pare-feu cloud, groupe de sécurité) : SSH, 80 et 443 doivent y être ouverts."
   fi
   # Docker publie ses ports AVANT UFW : un port publié sur 0.0.0.0 reste joignable malgré le pare-feu.
   exposed="$(docker ps --format '{{.Names}}\t{{.Ports}}' | awk -F'\t' '$2 ~ /0\.0\.0\.0:|\[::\]:/' || true)"
   if [ -n "$exposed" ]; then
     warn "Ports publiés directement par Docker (non filtrés par UFW) :"
     printf '%s\n' "$exposed" | sed 's/^/     /' >&2
-    warn "Retire la section « ports » de ces services (accès via Traefik en HTTPS uniquement), ou ferme-les au pare-feu Hostinger."
+    warn "Retire la section « ports » de ces services (accès via Traefik en HTTPS uniquement), ou ferme-les au pare-feu de ton hébergeur (console du fournisseur)."
   else
     ok "Aucun port Docker publié en direct"
   fi
@@ -408,7 +416,10 @@ if want docker; then
 fi
 
 # ------------------------------------------------------------------ pare-feu Hostinger
-if want hostinger && [ "$(plan_get provider)" = hostinger ]; then
+if [ "$ONLY" = hostinger ] && [ "$(plan_get provider)" != hostinger ]; then
+  step "Pare-feu géré de l'hébergeur"
+  info "Partie propre à Hostinger (API hPanel). Ailleurs, le pare-feu amont se règle dans la console du fournisseur ; UFW protège déjà le serveur."
+elif want hostinger && [ "$(plan_get provider)" = hostinger ]; then
   step "Pare-feu Hostinger (hPanel)"
   if [ -f /root/.config/ottho-hermes/hostinger.env ]; then
     if would "synchroniser le pare-feu Hostinger (SSH ${SSH_PORTS[*]}, 80, 443)"; then

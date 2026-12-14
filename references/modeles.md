@@ -11,7 +11,7 @@ Hermes fonctionne avec beaucoup de fournisseurs. Le plan indique pour chaque age
 | `openai` | `OPENAI_API_KEY` | modèles OpenAI par API | https://platform.openai.com/docs/models |
 | `openai-codex` | connexion `secret login <agent> openai-codex` | abonnement ChatGPT (pas de clé, une connexion par agent) | dans `hermes model` |
 | `deepseek` | `DEEPSEEK_API_KEY` | économique | https://api-docs.deepseek.com/quick_start/pricing |
-| `hostinger-router` | `NEXOS_API_KEY` | VPS Hostinger avec crédits « AI Router » (image Hostinger uniquement) | hPanel → AI Router |
+| `hostinger-router` | `AI_ROUTER_API_KEY` (ancien nom `NEXOS_API_KEY` : enregistré sous le nouveau) | VPS Hostinger avec crédits « AI Router » (image Hostinger uniquement) | hPanel → AI Router |
 
 Liste complète et noms des variables : https://hermes-agent.nousresearch.com/docs/integrations/providers
 

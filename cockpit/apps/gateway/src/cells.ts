@@ -1,4 +1,4 @@
-import { createHmac } from "node:crypto";
+import { createHmac, randomBytes } from "node:crypto";
 import { type CellEntry, type CellId, type CellMeta, type CellSecret, loadCells } from "./config";
 
 let cells: Map<CellId, CellEntry> = loadCells();
@@ -30,14 +30,29 @@ export function allCellMeta(orgCells?: Record<string, { label?: string; color?: 
   return cellIds().map((id) => cellMeta(id, orgCells));
 }
 
+/** Identifiant de connexion (`sid`) propre à ce processus : les jetons signés en portent un (exigé depuis Hermes 1.0). */
+const SESSION_ID = randomBytes(16).toString("base64url");
+
 /**
- * Jeton d'accès du fournisseur natif `basic` de Hermes (dashboard_auth/basic) :
- * base64url(json{sub,kind:"access",exp} + HMAC-SHA256(json)), avec padding. Durée 60 s, une cellule.
+ * Jeton d'accès signé du fournisseur natif `basic` de Hermes (dashboard_auth/basic), pour une cellule
+ * Hermes < 1.0 : base64url(json{sub,jti,sid,kind:"access",exp} + HMAC-SHA256(json)), avec padding, 60 s.
  */
 export function mintCellToken(c: CellSecret, ttlS = 60): string {
-  const raw = Buffer.from(JSON.stringify({ sub: c.username, kind: "access", exp: Math.floor(Date.now() / 1000) + ttlS }));
+  const raw = Buffer.from(JSON.stringify({
+    sub: c.username, jti: randomBytes(16).toString("base64url"), sid: SESSION_ID,
+    kind: "access", exp: Math.floor(Date.now() / 1000) + ttlS,
+  }));
   const sig = createHmac("sha256", Buffer.from(c.key_hex, "hex")).update(raw).digest();
   return Buffer.concat([raw, sig]).toString("base64").replace(/\+/g, "-").replace(/\//g, "_");
+}
+
+/**
+ * Jeton présenté à une cellule (en-tête Bearer, `?token=` du WebSocket). Hermes ≥ 1.0 : le jeton de déploiement
+ * (HERMES_DASHBOARD_SESSION_TOKEN), seul accepté par la Webapp de la gateway (image Hostinger) ; sinon un
+ * jeton signé.
+ */
+export function cellBearer(c: CellSecret): string {
+  return c.token ?? mintCellToken(c);
 }
 
 export async function cellApi<T = unknown>(id: CellId, path: string, init: RequestInit = {}, timeoutMs = 8000): Promise<{ ok: boolean; status: number; data: T | null; ms: number }> {
@@ -47,7 +62,7 @@ export async function cellApi<T = unknown>(id: CellId, path: string, init: Reque
   try {
     const res = await fetch(c.url + path, {
       ...init,
-      headers: { ...(init.headers as Record<string, string> | undefined), Authorization: `Bearer ${mintCellToken(c)}`, Accept: "application/json" },
+      headers: { ...(init.headers as Record<string, string> | undefined), Authorization: `Bearer ${cellBearer(c)}`, Accept: "application/json" },
       signal: AbortSignal.timeout(timeoutMs),
     });
     const ms = Math.round(performance.now() - t0);

@@ -13,7 +13,7 @@ Le cockpit est une page web privée pour voir et piloter tes agents : organisati
 
 ## 2. Vérifier le plan
 
-`cockpit.enabled: true`, `cockpit.hostname` et `cockpit.native_hostname` (deux sous-domaines : l'interface et les écrans natifs isolés). Hors Hostinger : enregistrements DNS A vers le serveur. Si modifié : `vps.sh push-plan`.
+`cockpit.enabled: true`, `cockpit.hostname` et `cockpit.native_hostname` (deux sous-domaines : l'interface et les écrans natifs isolés). Il faut un domaine et Traefik (`traefik.mode` `install` ou `reuse`) : sans domaine (`none`), propose d'en ajouter un avec le skill `changement` ou passe cette phase. Hors Hostinger : enregistrements DNS A (et AAAA correct ou absent) vers le serveur. Si modifié : `vps.sh push-plan`.
 
 ## 3. Installer
 
@@ -32,7 +32,7 @@ Suivi après coupure : `vps.sh run logs cockpit`.
 1. Connexion au cockpit : page d'accueil avec ses cellules et ses agents.
 2. Page Agents : l'organisation Maître → cadres → équipe est celle du plan.
 3. Ouvrir la discussion avec le maître depuis le cockpit et lui écrire : il répond.
-4. `vps.sh run verify` : section cockpit sans ✘ (sain, service hôte actif, API fermée sans connexion).
+4. `vps.sh run verify` : section cockpit sans ✘ (sain, service hôte actif, chaque cellule jointe par le cockpit, API fermée sans connexion).
 
 ## 6. Fin du parcours
 

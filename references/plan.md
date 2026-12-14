@@ -8,7 +8,30 @@ bash .ottho-hermes/vps plan derive     # équipes, liens, adresses
 bash .ottho-hermes/vps plan org-yaml   # organigramme généré
 ```
 
-## Exemple complet (deux cellules)
+## Exemple minimal (tout hébergeur, sans domaine : agents sur Telegram)
+
+```json
+{
+  "schema": 1,
+  "provider": "generic",
+  "owner_name": "Camille",
+  "timezone": "Europe/Paris",
+  "hermes": { "image": "nousresearch/hermes-agent", "tag": "v1.0.3" },
+  "traefik": { "mode": "none" },
+  "cells": [ { "id": "organisation", "subnet": "172.31.1.0/24", "mem_limit_mb": 2500 } ],
+  "agents": [
+    { "id": "maitre", "profile": "maitre", "cell": "organisation", "role": "maitre", "name": "Maître",
+      "mission": "Piloter l'organisation et me rendre compte chaque matin.", "reports_to": null,
+      "model": { "provider": "openrouter", "model": "<identifiant vérifié chez le fournisseur>" } }
+  ],
+  "paperclip": { "enabled": false },
+  "cockpit": { "enabled": false }
+}
+```
+
+Avec un domaine à toi (n'importe quel registraire) : `base_domain`, `acme_email`, `traefik.mode: "install"` (ou `reuse` si un Traefik tourne déjà), puis cockpit et Paperclip si tu les veux.
+
+## Exemple complet (deux cellules, VPS Hostinger)
 
 ```json
 {
@@ -49,14 +72,14 @@ bash .ottho-hermes/vps plan org-yaml   # organigramme généré
 
 | Élément | Règle |
 |---|---|
-| `provider` | `hostinger` ou `generic` |
-| `base_domain` | Hostinger : `srvNNNNNN.hstgr.cloud` (les sous-domaines y pointent déjà). Ailleurs : un domaine à toi, avec un enregistrement DNS A par sous-domaine vers l'IP du serveur |
-| `hermes.tag` | une version (`v0.22.2`) ; `latest` seulement pour l'image Hostinger, figée par empreinte au déploiement |
+| `provider` | `generic` (tout hébergeur, image officielle) ou `hostinger` (catalogue Docker Manager, pare-feu hPanel en option) |
+| `base_domain` | tout hébergeur : un domaine à toi, avec un enregistrement DNS A par sous-domaine vers l'IP du serveur (et un AAAA correct ou absent si le serveur a une IPv6). Hostinger : `srvNNNNNN.hstgr.cloud` (les sous-domaines y pointent déjà). Facultatif avec `traefik.mode: "none"` |
+| `hermes.tag` | une version (`v1.0.3` par défaut, image `nousresearch/hermes-agent`) ; `latest` seulement pour l'image Hostinger, figée par empreinte au déploiement |
 | `cells` | 1 à 8 ; `id` en minuscules (`a-z0-9-`) ; `subnet` privé, sans chevauchement ; `mem_limit_mb` 512 à 16384 |
 | `agents.profile` | minuscules et chiffres seulement (contrainte Hermes), unique par cellule, jamais `default` |
 | `role` | `maitre` (exactement un), `cadre` (rend compte au maître), `equipe` (rend compte à un cadre, **même cellule** que lui), `perso` (hors hiérarchie) |
 | `model` | `provider` = identifiant Hermes du fournisseur (`openrouter`, `anthropic`, `openai`, `openai-codex`, `deepseek`, `hostinger-router` avec l'image Hostinger…) ; `model` = identifiant **vérifié** chez ce fournisseur, jamais inventé |
-| `traefik.mode` | `reuse` (un Traefik tourne déjà, ex. catalogue Hostinger) ou `install` (exige `acme_email`) |
+| `traefik.mode` | `install` (le kit installe Traefik, exige `acme_email`), `reuse` (un Traefik tourne déjà, ex. catalogue Hostinger) ou `none` (aucune entrée web : ni cockpit ni Paperclip, pas de domaine) |
 | `paperclip.hostname`, `cockpit.*` | sous-domaine simple ; sur Hostinger, suffixe aléatoire de 4 caractères comme le catalogue (`cockpit-a1b2`) |
 
 ## Ce que le kit en déduit

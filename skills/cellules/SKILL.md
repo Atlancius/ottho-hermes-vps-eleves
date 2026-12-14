@@ -1,6 +1,6 @@
 ---
 name: cellules
-description: Phase 2 du parcours Ottho Hermes VPS - propose la structuration en un ou plusieurs conteneurs Hermes isolés (cellules) selon la RAM, choisit l'image (catalogue Hostinger ou officielle NousResearch), le domaine et prépare les bots Telegram. Déclencheurs - combien de dockers Hermes, structurer mes cellules, phase 2.
+description: Phase 2 du parcours Ottho Hermes VPS - propose la structuration en un ou plusieurs conteneurs Hermes isolés (cellules) selon la RAM, choisit l'image (officielle NousResearch v1.0.3, ou catalogue Hostinger), le domaine (facultatif) et prépare les bots Telegram. Déclencheurs - combien de dockers Hermes, structurer mes cellules, phase 2.
 ---
 
 # Phase 2 — Structurer les conteneurs Hermes (cellules)
@@ -27,16 +27,18 @@ Pour chaque cellule : `id` (minuscules, chiffres, tirets), `label` (affiché), `
 
 ## 2. Image Hermes
 
-- **Hostinger** détecté : image du catalogue Docker Manager `ghcr.io/hostinger/hvps-hermes-agent`, tag `latest` (figée par empreinte au premier déploiement) ; elle ajoute le fournisseur Hostinger AI Router. `provider: "hostinger"`.
-- **Autre hébergeur** : image officielle `nousresearch/hermes-agent` avec une version précise. Vérifie la dernière version publiée (https://github.com/NousResearch/hermes-agent/releases) ; préfère une version sortie depuis au moins quelques jours à celle du jour même. `provider: "generic"`.
+- **Par défaut, tout hébergeur** : image officielle `nousresearch/hermes-agent`, tag `v1.0.3` (version testée par le kit 1.4.0). Une version plus récente est possible : vérifie-la (https://github.com/NousResearch/hermes-agent/releases), lis ses notes de version et préfère une version sortie depuis au moins quelques jours. `provider: "generic"`.
+- **Hostinger détecté, au choix** : l'image officielle ci-dessus, ou l'image du catalogue Docker Manager `ghcr.io/hostinger/hvps-hermes-agent`, tag `latest` (figée par empreinte au premier déploiement ; Hermes v1.0.3 au 14/12/2026), qui ajoute le fournisseur Hostinger AI Router. `provider: "hostinger"` dans les deux cas (pare-feu hPanel possible).
 
 Si un Hermes existe déjà (analyse `hermes`) : on ne le touche pas. Les nouvelles cellules sont indépendantes ; explique ce que deviendra l'ancien (laissé tel quel, ou arrêté par elle plus tard).
 
 ## 3. Domaine et Traefik
 
+Le domaine sert seulement au cockpit et à Paperclip (HTTPS). Les agents sur Telegram n'en ont pas besoin.
 - Hostinger : `base_domain = analysis.traefik_host` (ex. `srv123456.hstgr.cloud`) ; les sous-domaines y pointent déjà.
-- Sinon : demande son domaine. Pour chaque sous-domaine prévu (cockpit, natif, paperclip), il faudra un enregistrement DNS **A** vers l'IP du serveur (fais-le vérifier avant la phase 5).
-- `traefik.mode` : `reuse` si un Traefik tourne (reprends `certresolver` de l'analyse, `entrypoint` = `websecure`), sinon `install` (demande l'e-mail pour Let's Encrypt → `acme_email`).
+- Autre hébergeur, avec un domaine (n'importe quel registraire) : pour chaque sous-domaine prévu (cockpit, natif, paperclip), un enregistrement DNS **A** vers l'IP du serveur (`analysis.source_ip`, ou l'IP publique de la console si elle est privée), et un **AAAA** correct ou absent si le serveur a une IPv6. Fais-le vérifier avant la phase 5 ([hebergeurs.md](../../references/hebergeurs.md)).
+- Sans domaine : `traefik.mode: "none"`, pas de `base_domain`, ni cockpit ni Paperclip (ajoutables plus tard avec le skill `changement`).
+- `traefik.mode` : `reuse` si un Traefik tourne (reprends `certresolver` de l'analyse, `entrypoint` = `websecure`), `install` sinon (demande l'e-mail pour Let's Encrypt → `acme_email`), `none` sans domaine.
 
 ## 4. Bots Telegram à préparer
 

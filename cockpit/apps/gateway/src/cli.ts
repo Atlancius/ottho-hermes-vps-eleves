@@ -2,11 +2,21 @@
 //   docker exec cockpit-gateway bun src/cli.ts enroll-link
 // enroll-link : si aucun compte n'existe, crée (ou remplace) le lien d'enrôlement à usage unique (24 h) et
 // l'écrit SEUL sur la sortie standard. Code 3 si un compte existe déjà. Le lien n'est écrit nulle part ailleurs.
+// cells-check : pour chaque cellule de cells.json, code HTTP de /api/profiles appelé comme le fait le cockpit
+// (JSON {cellule: code}) ; code 0 si toutes répondent 200. Aucun secret n'est affiché.
+import { cellApi, cellIds } from "./cells";
 import { isEnrolled, rotateEnrollToken } from "./enroll";
 
-const USAGE = "usage : bun src/cli.ts enroll-link";
+const USAGE = "usage : bun src/cli.ts enroll-link | cells-check";
 
-function main(argv: string[]): number {
+async function cellsCheck(): Promise<number> {
+  const out: Record<string, number> = {};
+  for (const id of cellIds()) out[id] = (await cellApi(id, "/api/profiles")).status;
+  process.stdout.write(JSON.stringify(out) + "\n");
+  return Object.keys(out).length > 0 && Object.values(out).every((s) => s === 200) ? 0 : 1;
+}
+
+async function main(argv: string[]): Promise<number> {
   const cmd = argv[0];
   if (cmd === "enroll-link") {
     if (isEnrolled()) {
@@ -16,8 +26,9 @@ function main(argv: string[]): number {
     process.stdout.write(rotateEnrollToken() + "\n");
     return 0;
   }
+  if (cmd === "cells-check") return cellsCheck();
   process.stderr.write(USAGE + "\n");
   return 2;
 }
 
-process.exitCode = main(process.argv.slice(2));
+process.exitCode = await main(process.argv.slice(2));

@@ -30,7 +30,9 @@ if [ "$ENROLL" -eq 1 ]; then
   set -e
   [ "$rc" -eq 3 ] && fail "Un compte existe déjà sur ce cockpit (un seul compte possible)."
   [ "$rc" -eq 0 ] && [ -n "$link" ] || fail "Lien d'inscription indisponible : sudo docker logs --tail 40 cockpit-gateway"
+  # shellcheck disable=SC1112  # apostrophes typographiques voulues
   printf '\nLien d’inscription (une seule utilisation, valable 24 h) :\n\n  %s\n\n' "$link"
+  # shellcheck disable=SC1112  # apostrophes typographiques voulues
   printf 'Ouvre-le, choisis identifiant et mot de passe (12 caractères minimum), puis scanne le QR code avec ton application d’authentification.\n'
   exit 0
 fi
@@ -149,39 +151,10 @@ else
   chown "$GID:$GID" "$DIR/data" "$DIR/secrets"
   # Les identifiants viennent des fichiers .env.dashboard (root, 600) : jamais affichés, jamais en argument.
   cells_before="$( [ -f "$DIR/secrets/cells.json" ] && sha256sum <"$DIR/secrets/cells.json" || echo none)"
-  python3 - "$OH_PLAN" "$OH_KIT/lib" "$OH_CELLS_DIR" <<'PY' | write_file "$DIR/secrets/cells.json" 600 "$GID:$GID"
-import base64, json, os, sys
-sys.path.insert(0, sys.argv[2])
-import plan as planlib
-p = planlib.load(sys.argv[1])
-d = planlib.derive(p)
-def hermes_key(raw):
-    """Même dérivation que Hermes (plugins/dashboard_auth/basic) : base64, puis hexadécimal, puis texte brut."""
-    for decoder in (base64.b64decode, bytes.fromhex):
-        try:
-            k = decoder(raw)
-            if len(k) >= 16:
-                return k
-        except (ValueError, TypeError):
-            pass
-    return raw.encode("utf-8")
-out = {}
-for cid, c in d["cells"].items():
-    vals = {}
-    path = os.path.join(sys.argv[3], cid, ".env.dashboard")
-    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
-    with os.fdopen(fd, encoding="utf-8") as fh:
-        for line in fh:
-            k, _, v = line.rstrip("\n").partition("=")
-            vals[k] = v
-    out[cid] = {
-        "url": f"http://{c['bus_ip']}:4860",
-        "username": vals["HERMES_DASHBOARD_BASIC_AUTH_USERNAME"],
-        "key_hex": hermes_key(vals["HERMES_DASHBOARD_BASIC_AUTH_SECRET"]).hex(),
-        "label": c["label"], "color": c["color"], "container": c["container"],
-    }
-print(json.dumps(out, indent=2, ensure_ascii=False))
-PY
+  # Clé de signature adaptée à la version de Hermes de chaque cellule (voir kit/lib/cockpit_cells.py).
+  cells_json="$(python3 "$OH_KIT/lib/cockpit_cells.py" "$OH_PLAN" "$OH_CELLS_DIR")" || fail "Raccordement des cellules impossible (cockpit_cells.py)."
+  printf '%s\n' "$cells_json" | write_file "$DIR/secrets/cells.json" 600 "$GID:$GID"
+  unset cells_json
   [ "$(sha256sum <"$DIR/secrets/cells.json")" != "$cells_before" ] && CELLS_CHANGED=1
   ok "${#CELLS[@]} cellule(s) raccordée(s) au cockpit"
 fi

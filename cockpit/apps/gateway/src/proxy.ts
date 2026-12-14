@@ -1,5 +1,5 @@
 import type { Server, ServerWebSocket } from "bun";
-import { cell, knownCell, mintCellToken } from "./cells";
+import { cell, knownCell, cellBearer } from "./cells";
 import { audit } from "./db";
 
 // Proxy inverse /c/<cellule>/… vers le dashboard Hermes natif de la cellule.
@@ -101,7 +101,7 @@ export async function proxyHttp(req: Request, cellId: string, rawRest: string, a
   }
   const headers = new Headers();
   req.headers.forEach((v, k) => { if (!HOP.has(k.toLowerCase())) headers.set(k, v); });
-  headers.set("authorization", `Bearer ${mintCellToken(c)}`);
+  headers.set("authorization", `Bearer ${cellBearer(c)}`);
   headers.set("origin", c.url);
   headers.set("x-forwarded-prefix", `/c/${cellId}`);
   const target = c.url + reencode(rest) + url.search;
@@ -164,7 +164,7 @@ export const wsHandlers = {
     const c = cell(ws.data.cellId)!;
     const up = new WebSocket(ws.data.target, {
       // Bun accepte des en-têtes sur le client WebSocket.
-      headers: { Authorization: `Bearer ${mintCellToken(c)}`, Origin: c.url, "X-Forwarded-Prefix": `/c/${ws.data.cellId}` },
+      headers: { Authorization: `Bearer ${cellBearer(c)}`, Origin: c.url, "X-Forwarded-Prefix": `/c/${ws.data.cellId}` },
     } as unknown as string[]);
     up.binaryType = "arraybuffer";
     ws.data.upstream = up;
