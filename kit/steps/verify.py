@@ -316,7 +316,7 @@ def check_edge(plan):
     code, out = run(["docker", "ps", "--format", "{{.Names}}\t{{.Image}}"])
     traefik = next((l.split("\t") for l in out.splitlines() if "traefik" in l.lower()), None)
     if not traefik:
-        add("traefik", "fail" if plan["cockpit"].get("enabled") else "warn",
+        add("traefik", "fail" if (plan["cockpit"].get("enabled") or plan["paperclip"].get("enabled")) else "warn",
             "Traefik absent", "sudo ottho-hermes security --only traefik")
         return
     d = inspect(traefik[0])
@@ -334,6 +334,8 @@ def check_edge(plan):
     if plan["cockpit"].get("enabled"):
         hosts += [("cockpit", f"{plan['cockpit']['hostname']}.{base}", "/api/health"),
                   ("écrans natifs", f"{plan['cockpit']['native_hostname']}.{base}", "/")]
+    if plan["paperclip"].get("enabled"):
+        hosts.append(("paperclip", f"{plan['paperclip']['hostname']}.{base}", "/api/health"))
     for label, host, path in hosts:
         code, hdr = http(f"https://{host}{path}")
         good = isinstance(code, int) and code < 500
@@ -386,7 +388,29 @@ def sshd_port():
     return m.group(1) if m else "22"
 
 
-# --------------------------------------------------------------------------- cockpit
+# --------------------------------------------------------------------------- Paperclip & cockpit
+def check_paperclip(plan):
+    if not plan["paperclip"].get("enabled"):
+        return
+    code, out = run(["docker", "ps", "-a", "--format", "{{.Names}}\t{{.Image}}"])
+    ctr = next((l.split("\t")[0] for l in out.splitlines() if "paperclip" in l.lower()), None)
+    if not ctr:
+        add("paperclip", "fail", "Paperclip absent", "sudo ottho-hermes paperclip")
+        return
+    d = inspect(ctr)
+    add("paperclip", "ok" if health(d) in ("healthy", "running") else "fail", f"{ctr} : {health(d)}")
+    add("paperclip", "ok" if "@sha256:" in d["Config"]["Image"] else "warn", "image figée par empreinte"
+        if "@sha256:" in d["Config"]["Image"] else f"image non figée ({d['Config']['Image']})", "sudo ottho-hermes paperclip")
+    mounts = {m.get("Destination"): m.get("Source") for m in d.get("Mounts", [])}
+    cfg = os.path.join(mounts.get("/paperclip", ""), "instances", "default", "config.json")
+    try:
+        disabled = json.load(open(cfg)).get("auth", {}).get("disableSignUp")
+        add("paperclip", "ok" if disabled else "fail", "inscription publique fermée" if disabled else "inscription publique OUVERTE",
+            "fermer l'inscription (auth.disableSignUp: true) puis redémarrer Paperclip" if not disabled else "")
+    except (OSError, ValueError):
+        add("paperclip", "warn", "configuration Paperclip illisible (inscription non vérifiée)")
+
+
 def check_cockpit(plan):
     if not plan["cockpit"].get("enabled"):
         return
@@ -435,6 +459,7 @@ def main(argv):
         check_peers(plan)
         check_edge(plan)
         check_firewall()
+        check_paperclip(plan)
         check_cockpit(plan)
         if "--deep" in argv:
             check_deep(plan)

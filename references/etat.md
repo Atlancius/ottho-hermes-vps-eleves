@@ -25,11 +25,11 @@ Fichier dans le dossier où la personne lance son agent (Claude Code ou Codex), 
 | `target.mode` | `ssh` (l'agent tourne sur l'ordinateur, le serveur est joint par SSH) ou `local` (l'agent tourne sur le serveur) |
 | `target.host` | alias de `~/.ssh/config` ou `utilisateur@adresse` ; vide en mode `local` |
 | `target.user_is_root` | `true` si la connexion se fait en root |
-| `target.sudo` | `root`, `nopasswd` (sudo sans mot de passe) ou `temporaire` (droit ajouté pour l'installation, retiré en phase 6 ou 7) |
-| `phase` | prochaine phase à faire (1 à 7) |
-| `done` | phases terminées : `analyse`, `cellules`, `organisation`, `deploiement`, `securite`, `verification`, `cockpit` (un état 1.x peut contenir `paperclip` : le skill `start` le retire) |
-| `analysis` | résumé de l'analyse (RAM, disque, hébergeur, Traefik, Hermes existants) |
-| `choices` | décisions prises avec la personne (topologie, bots, modèles, cockpit oui/non, domaine) |
+| `target.sudo` | `root`, `nopasswd` (sudo sans mot de passe) ou `temporaire` (droit ajouté pour l'installation, retiré en phase 7) |
+| `phase` | prochaine phase à faire (1 à 8) |
+| `done` | phases terminées : `analyse`, `cellules`, `organisation`, `deploiement`, `securite`, `paperclip`, `verification`, `cockpit` |
+| `analysis` | résumé de l'analyse (RAM, disque, Hostinger, Traefik, Hermes et Paperclip existants) |
+| `choices` | décisions prises avec la personne (topologie, bots, modèles, Paperclip oui/non, domaine) |
 
 Le plan d'installation (ce qui sera déployé) est un fichier à part : `.ottho-hermes/plan.json`, voir [plan.md](plan.md).
 

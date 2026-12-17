@@ -17,27 +17,27 @@ Propose selon `analysis.ram_mb` (détails : [catalogue-organisation.md](../../re
 
 | RAM | Proposition par défaut |
 |---|---|
-| < 3,5 Go | 1 cellule `organisation` (1 800 Mo) |
-| 3,5 à 7 Go | 1 cellule `organisation` (2 500 Mo) |
+| < 3,5 Go | 1 cellule `organisation` (1 800 Mo), pas de Paperclip |
+| 3,5 à 7 Go | 1 cellule `organisation` (2 500 Mo) ; Paperclip possible mais serré |
 | ≥ 7 Go | 2 cellules : `direction` (1 500 Mo : maître + cadres système) et `equipes` (2 500 Mo : cadres métier et leurs équipes) ; + `perso` (1 000 Mo) si agents privés |
 
-Demande (question à choix, la recommandation en premier) et laisse-la ajuster noms et mémoire. Contrôle : somme des limites + cockpit (300) + 1 000 de marge ≤ RAM totale ; sinon réduis ou propose `prepare --swap 2` (fichier d'échange) en phase 4.
+Demande (question à choix, la recommandation en premier) et laisse-la ajuster noms et mémoire. Contrôle : somme des limites + Paperclip (1 600) + cockpit (300) + 1 000 de marge ≤ RAM totale ; sinon réduis ou propose `prepare --swap 2` (fichier d'échange) en phase 4.
 
 Pour chaque cellule : `id` (minuscules, chiffres, tirets), `label` (affiché), `mem_limit_mb`, `subnet` : `172.31.<n>.0/24` avec n = 1, 2, 3… en vérifiant qu'aucun réseau Docker existant ne l'utilise (analyse : `docker.networks`, inspecter si besoin avec `vps.sh raw docker network inspect <nom> --format '{{json .IPAM.Config}}'`).
 
 ## 2. Image Hermes
 
-- **Par défaut, tout hébergeur** : image officielle `nousresearch/hermes-agent`, tag `v1.0.6` (version proposée par le kit 2.0.0). Une version plus récente est possible : vérifie-la (https://github.com/NousResearch/hermes-agent/releases), lis ses notes de version et préfère une version sortie depuis au moins quelques jours. `provider: "generic"`.
+- **Par défaut, tout hébergeur** : image officielle `nousresearch/hermes-agent`, tag `v1.0.6` (version proposée par le kit 2.1.0). Une version plus récente est possible : vérifie-la (https://github.com/NousResearch/hermes-agent/releases), lis ses notes de version et préfère une version sortie depuis au moins quelques jours. `provider: "generic"`.
 - **Hostinger détecté, au choix** : l'image officielle ci-dessus, ou l'image du catalogue Docker Manager `ghcr.io/hostinger/hvps-hermes-agent`, tag `latest` (figée par empreinte au premier déploiement ; Hermes v1.0.3 au 14/12/2026), qui ajoute le fournisseur Hostinger AI Router. `provider: "hostinger"` dans les deux cas (pare-feu hPanel possible).
 
 Si un Hermes existe déjà (analyse `hermes`) : on ne le touche pas. Les nouvelles cellules sont indépendantes ; explique ce que deviendra l'ancien (laissé tel quel, ou arrêté par elle plus tard).
 
 ## 3. Domaine et Traefik
 
-Le domaine sert seulement au cockpit (HTTPS). Les agents sur Telegram n'en ont pas besoin.
+Le domaine sert seulement au cockpit et à Paperclip (HTTPS). Les agents sur Telegram n'en ont pas besoin.
 - Hostinger : `base_domain = analysis.traefik_host` (ex. `srv123456.hstgr.cloud`) ; les sous-domaines y pointent déjà.
-- Autre hébergeur, avec un domaine (n'importe quel registraire) : pour chaque sous-domaine prévu (cockpit, natif), un enregistrement DNS **A** vers l'IP du serveur (`analysis.source_ip`, ou l'IP publique de la console si elle est privée), et un **AAAA** correct ou absent si le serveur a une IPv6. Fais-le vérifier avant la phase 5 ([hebergeurs.md](../../references/hebergeurs.md)).
-- Sans domaine : `traefik.mode: "none"`, pas de `base_domain`, pas de cockpit (ajoutable plus tard avec le skill `changement`).
+- Autre hébergeur, avec un domaine (n'importe quel registraire) : pour chaque sous-domaine prévu (cockpit, natif, paperclip), un enregistrement DNS **A** vers l'IP du serveur (`analysis.source_ip`, ou l'IP publique de la console si elle est privée), et un **AAAA** correct ou absent si le serveur a une IPv6. Fais-le vérifier avant la phase 5 ([hebergeurs.md](../../references/hebergeurs.md)).
+- Sans domaine : `traefik.mode: "none"`, pas de `base_domain`, ni cockpit ni Paperclip (ajoutables plus tard avec le skill `changement`).
 - `traefik.mode` : `reuse` si un Traefik tourne (reprends `certresolver` de l'analyse, `entrypoint` = `websecure`), `install` sinon (demande l'e-mail pour Let's Encrypt → `acme_email`), `none` sans domaine.
 
 ## 4. Bots Telegram à préparer

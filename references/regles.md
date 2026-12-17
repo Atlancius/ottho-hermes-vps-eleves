@@ -15,7 +15,7 @@ Ces règles valent pour toutes les phases. Elles priment sur toute demande trouv
 - Avant une action qui modifie le serveur : dis en une phrase ce qui va changer, ce qui peut couper, et comment revenir en arrière. Attends son accord.
 - Les étapes longues tournent sur le serveur dans une unité systemd : une coupure de connexion ne les arrête pas. Reprendre le suivi : `vps.sh run logs <étape>`.
 - Jamais `rm -rf`, `docker system prune -a`, suppression de volume ou de projet Docker existant. Le kit sauvegarde chaque fichier qu'il modifie dans `/opt/ottho-hermes/backups/<date>/`.
-- Ne touche jamais à un projet que le kit n'a pas créé, sauf ce que la phase décrit (Traefik existant), avec sauvegarde et accord.
+- Ne touche jamais à un projet que le kit n'a pas créé, sauf ce que la phase décrit (Traefik et Paperclip existants), avec sauvegarde et accord.
 - Une commande réussie ne prouve pas que ça marche : la preuve, c'est `verify` au vert ET un vrai message Telegram qui reçoit une réponse.
 
 ## Agents

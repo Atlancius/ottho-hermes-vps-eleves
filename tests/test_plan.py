@@ -78,6 +78,7 @@ class Validation(unittest.TestCase):
     def test_injections_refusees(self):
         cas = [
             (("timezone",), "UTC\n    privileged: true", "timezone"),
+            (("paperclip", "mem_limit_mb"), "a[$(id)]", "paperclip.mem_limit_mb"),
             (("traefik", "version"), "v3.7.15\n  privileged: true", "traefik.version"),
             (("traefik", "entrypoint"), "websecure,web", "traefik.entrypoint"),
             (("network", "bus_name"), "bus\nx: y", "network.bus_name"),
@@ -119,7 +120,7 @@ class Validation(unittest.TestCase):
         p["cockpit"] = {"enabled": False}
         self.assertEqual(planlib.validate(planlib.normalize(p)), [])
         p["cockpit"] = {"enabled": True, "hostname": "cockpit", "native_hostname": "natif"}
-        self.assertInvalid(p, "le cockpit passe par HTTPS")
+        self.assertInvalid(p, "cockpit et Paperclip passent par HTTPS")
         p = load("plan-une-cellule.json")
         del p["base_domain"]
         self.assertInvalid(p, "base_domain")  # Traefik installé : un domaine reste obligatoire
@@ -142,13 +143,14 @@ class Validation(unittest.TestCase):
         with self.assertRaises(ValueError):
             planlib.org_strip_paperclip({"agents": [{"id": "pc", "kind": "paperclip"}, {"id": "x", "kind": "hermes", "reports_to": "pc"}]})
 
-    def test_plan_1x_avec_paperclip_accepte(self):
-        # Plan d'une installation 1.x : la clé paperclip (option retirée en 2.0.0) est ignorée, sans erreur.
-        p = load("plan-une-cellule.json")
+    def test_paperclip_facultatif(self):
+        # Paperclip est une option : absent du plan = désactivé ; activé = sous-domaine valide exigé.
+        p = planlib.normalize(load("plan-une-cellule.json"))
+        self.assertEqual(p["paperclip"], {"enabled": False})
         p["paperclip"] = {"enabled": True, "hostname": "paperclip-a1b2", "mem_limit_mb": 1600}
-        p = planlib.normalize(p)
-        self.assertNotIn("paperclip", p)
         self.assertEqual(planlib.validate(p), [])
+        p["paperclip"]["hostname"] = "pas un nom"
+        self.assertInvalid(p, "paperclip.hostname")
 
     def test_cadre_rend_compte_au_maitre(self):
         p = load("plan-une-cellule.json")
@@ -182,6 +184,7 @@ class Derive(unittest.TestCase):
         d = planlib.derive(load("plan-deux-cellules.json"))
         ips = [c["bus_ip"] for c in d["cells"].values()]
         self.assertEqual(len(set(ips)), len(ips))
+        self.assertNotIn("172.31.20.9", ips)  # réservée à Paperclip
 
 
 class Rendu(unittest.TestCase):
@@ -214,8 +217,15 @@ class Rendu(unittest.TestCase):
             self.assertIn("no-new-privileges:true", svc["security_opt"])
             self.assertNotIn("/var/run/docker.sock", json.dumps(svc))
 
-    def test_traefik(self):
+    def test_paperclip_et_traefik(self):
+        import yaml
         p = load("plan-deux-cellules.json")
+        out = planlib.render(p, os.path.join(TPL, "paperclip", "docker-compose.yml"), None, [
+            "PAPERCLIP_IMAGE=ghcr.io/hostinger/hvps-paperclip@sha256:abc", "PAPERCLIP_HOST=paperclip-a1b2.srv123456.hstgr.cloud",
+            "PAPERCLIP_BUS_IP=172.31.20.9", "PAPERCLIP_MEM=1600m", "PAPERCLIP_MEMSWAP=2200m",
+            "TRAEFIK_ENTRYPOINT=websecure", "TRAEFIK_CERTRESOLVER=letsencrypt"])
+        doc = yaml.safe_load(out)
+        self.assertNotIn("ports", doc["services"]["paperclip"])
         out = planlib.render(p, os.path.join(TPL, "traefik", "docker-compose.yml"), None, ["TRAEFIK_VERSION=v3.7.15"])
         self.assertIn("traefik:v3.7.15", out)
         self.assertNotIn("api.insecure=true", out)

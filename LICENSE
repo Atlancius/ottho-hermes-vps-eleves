@@ -45,7 +45,7 @@ documentation et visuels.
    Les configurations, agents et contenus que le Plugin installe ou génère sur
    vos serveurs vous appartiennent, ou appartiennent à votre client. Les
    logiciels tiers installés (par exemple Hermes Agent, Docker, Traefik,
-   fail2ban) restent soumis à leur propre licence.
+   fail2ban, Paperclip) restent soumis à leur propre licence.
 
 6. Absence de garantie
 

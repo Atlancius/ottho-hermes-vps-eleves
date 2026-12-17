@@ -13,8 +13,8 @@ Le kit ne dépend d'aucun hébergeur. Il lui faut un VPS **Ubuntu 22.04+ ou Debi
 
 ## Domaine et DNS
 
-- **Sans domaine** : `traefik.mode: "none"` dans le plan, pas de cockpit. Tes agents marchent sur Telegram (ils n'ont besoin d'aucun port entrant). Tu pourras ajouter un domaine plus tard (`changement`).
-- **Avec un domaine** : un enregistrement **A** par sous-domaine (cockpit, écrans natifs) vers l'IP publique du serveur (`network.source_ip` de l'analyse ; si elle est privée, le serveur est derrière un NAT : prends l'IP publique dans la console de l'hébergeur). Si le serveur a une IPv6 (`network.ipv6_global`), un enregistrement **AAAA** doit lui aussi viser ce serveur, ou ne pas exister : un AAAA vers une autre machine fait échouer le certificat.
+- **Sans domaine** : `traefik.mode: "none"` dans le plan, pas de cockpit ni de Paperclip. Tes agents marchent sur Telegram (ils n'ont besoin d'aucun port entrant). Tu pourras ajouter un domaine plus tard (`changement`).
+- **Avec un domaine** : un enregistrement **A** par sous-domaine (cockpit, écrans natifs, Paperclip) vers l'IP publique du serveur (`network.source_ip` de l'analyse ; si elle est privée, le serveur est derrière un NAT : prends l'IP publique dans la console de l'hébergeur). Si le serveur a une IPv6 (`network.ipv6_global`), un enregistrement **AAAA** doit lui aussi viser ce serveur, ou ne pas exister : un AAAA vers une autre machine fait échouer le certificat.
 - Contrôle avant la phase 5 : `nslookup <sous-domaine>` (ou `dig +short`) depuis ton ordinateur.
 
 ## Selon le cas
@@ -26,7 +26,7 @@ Le kit ne dépend d'aucun hébergeur. Il lui faut un VPS **Ubuntu 22.04+ ou Debi
 | IPv6 seulement, ou sortie IPv4 filtrée | non testé par ce parcours : préfère un VPS avec une IPv4 publique |
 | Docker déjà installé par l'hébergeur (image « Docker ») | réutilisé s'il est assez récent (Engine ≥ 28, Compose ≥ 2.33), sinon `prepare --install-docker` le remplace par le paquet officiel |
 | Autre panneau déjà présent (Coolify, Dokploy, CapRover…) | Traefik existant réutilisé s'il est configuré en ligne de commande (`traefik.mode: "reuse"`) ; Docker Swarm : `live-restore` reste désactivé |
-| Moins de 4 Go de RAM | une seule cellule, `prepare --swap 2` |
+| Moins de 4 Go de RAM | une seule cellule, pas de Paperclip, `prepare --swap 2` |
 
 ## OVHcloud (VPS)
 

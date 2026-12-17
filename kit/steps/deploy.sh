@@ -215,7 +215,8 @@ done
 # ---------------------------------------------------------------- organisation
 step "Organisation"
 orgf="$OH_SHARED_DIR/org/organisation.yaml"
-# Installation 1.x : agents Paperclip ajoutés par le cockpit (option retirée en 2.0.0), retirés avec sauvegarde.
+# Installation 1.x : agents Paperclip ajoutés par le cockpit (que le cockpit 2.x ne gère plus), retirés avec sauvegarde.
+# Paperclip lui-même n'est pas touché.
 if [ -f "$orgf" ] && grep -q paperclip "$orgf"; then
   if ! python3 -c 'import yaml' 2>/dev/null; then
     warn "organisation.yaml cite Paperclip et PyYAML est absent : sudo apt-get install python3-yaml, puis relance deploy."

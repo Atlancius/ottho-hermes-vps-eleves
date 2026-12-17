@@ -53,6 +53,7 @@ Règle : un équipier vit dans la cellule de son cadre (ils partagent le Kanban)
 |---|---|
 | Base d'une cellule (gateway + dashboard) | 600 à 900 Mo |
 | Par agent actif en même temps | + 150 à 300 Mo |
+| Paperclip | 1,2 à 1,6 Go |
 | Cockpit | 0,3 Go |
 
-Garde au moins 1 Go libre pour le système. Sur 4 Go : une cellule de 2 à 2,5 Go et le cockpit. Sur 8 Go : deux cellules (1,5 + 2,5 Go) et le cockpit.
+Garde au moins 1 Go libre pour le système. Sur 4 Go : une cellule de 2 à 2,5 Go, pas de Paperclip. Sur 8 Go : deux cellules (1,5 + 2,5 Go) et Paperclip.

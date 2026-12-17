@@ -18,23 +18,24 @@ Maître ── pilote, vérifie, te rend compte
 
 | Phase | Résultat |
 |---|---|
-| 1. Analyse | connexion au serveur (SSH depuis ton ordinateur, ou directement sur le VPS), lecture seule de l'existant : ressources, Docker, Hermes, Traefik, pare-feu, réseau (IP, IPv6), hébergeur détecté |
+| 1. Analyse | connexion au serveur (SSH depuis ton ordinateur, ou directement sur le VPS), lecture seule de l'existant : ressources, Docker, Hermes, Traefik, Paperclip, pare-feu, réseau (IP, IPv6), hébergeur détecté |
 | 2. Cellules | un ou plusieurs conteneurs Hermes isolés, selon ta RAM ; image officielle Hermes v1.0.6 (ou, sur Hostinger, celle du catalogue Docker Manager) |
 | 3. Organisation | ton Maître, tes cadres et leurs équipes, leurs missions, les modèles d'IA par rôle |
 | 4. Déploiement | cellules, agents, garde-fous, bots Telegram ; tu saisis toi-même les secrets |
 | 5. Sécurité | Traefik (HTTPS strict, si tu as un domaine), pare-feu UFW (+ pare-feu hPanel en option sur Hostinger), fail2ban, SSH par clé, mises à jour automatiques |
-| 6. Vérification | tous les contrôles par leur effet réel + un aller-retour sur Telegram |
-| 7. Cockpit | l'interface web Cockpit Hermes pour voir et piloter tes agents (avec un domaine) |
+| 6. Paperclip | **facultatif** : proposé, jamais imposé ; un refus n'installe rien et la question revient à chaque reprise du parcours ; derrière HTTPS, inscription fermée |
+| 7. Vérification | tous les contrôles par leur effet réel + un aller-retour sur Telegram |
+| 8. Cockpit | l'interface web Cockpit Hermes pour voir et piloter tes agents (avec un domaine) |
 
 Durée : 1 h à 2 h. Tu peux t'arrêter et reprendre à tout moment.
 
 ## Prérequis
 
-- Un VPS Linux **Ubuntu 22.04+ ou Debian 12+** chez l'hébergeur de ton choix, 4 Go de RAM minimum (8 Go conseillés pour plusieurs cellules), 20 Go de disque libre, accès SSH par root ou par un compte sudo. Docker est installé par le kit s'il manque (pas de Docker Manager ni de panneau requis).
+- Un VPS Linux **Ubuntu 22.04+ ou Debian 12+** chez l'hébergeur de ton choix, 4 Go de RAM minimum (8 Go conseillés pour plusieurs cellules et Paperclip), 20 Go de disque libre, accès SSH par root ou par un compte sudo. Docker est installé par le kit s'il manque (pas de Docker Manager ni de panneau requis).
 - Claude Code ou Codex (ChatGPT), sur ton ordinateur (Windows, macOS, Linux) ou directement sur le VPS (connecté en SSH). Sous Windows : Git for Windows (il fournit `bash`).
 - Telegram sur ton téléphone.
 - Un fournisseur de modèles : clé API (OpenRouter, Anthropic, OpenAI, DeepSeek…), abonnement ChatGPT, ou crédits Hostinger AI Router (image Hostinger).
-- **Facultatif** : un nom de domaine dont tu gères le DNS (n'importe quel registraire), pour le cockpit en HTTPS. Sans domaine, tes agents fonctionnent sur Telegram (`traefik.mode: "none"`). Sur Hostinger, le sous-domaine `srvNNNNNN.hstgr.cloud` est déjà prêt.
+- **Facultatif** : un nom de domaine dont tu gères le DNS (n'importe quel registraire), pour le cockpit et Paperclip en HTTPS. Sans domaine, tes agents fonctionnent sur Telegram (`traefik.mode: "none"`). Sur Hostinger, le sous-domaine `srvNNNNNN.hstgr.cloud` est déjà prêt.
 - Si ton hébergeur filtre en amont (pare-feu cloud, groupe de sécurité), SSH, 80 et 443 doivent y être ouverts. Guide par hébergeur : [references/hebergeurs.md](references/hebergeurs.md).
 
 ## Installation
@@ -82,7 +83,7 @@ Autres skills : `statut` (où j'en suis), `diagnostic` (état réel du serveur, 
 
 ## Sur le serveur
 
-Le kit s'installe dans `/opt/ottho-hermes` et ajoute la commande `ottho-hermes` (en root) : `analyse`, `prepare`, `deploy`, `secret`, `telegram-test`, `security`, `cockpit`, `verify`, `status`, `logs`. Les cellules vivent dans `/docker/cells/<cellule>/`, l'organisation dans `/docker/cells/_shared/org/organisation.yaml`.
+Le kit s'installe dans `/opt/ottho-hermes` et ajoute la commande `ottho-hermes` (en root) : `analyse`, `prepare`, `deploy`, `secret`, `telegram-test`, `security`, `paperclip`, `cockpit`, `verify`, `status`, `logs`. Les cellules vivent dans `/docker/cells/<cellule>/`, l'organisation dans `/docker/cells/_shared/org/organisation.yaml`.
 
 ## Contenu du dépôt
 
@@ -108,13 +109,14 @@ Le kit s'installe dans `/opt/ottho-hermes` et ajoute la commande `ottho-hermes` 
 
 Pour passer une installation existante à v1.0.6 : lis les notes de version, mets `hermes.tag` à `v1.0.6` dans le plan (image officielle) ou garde `latest` (image Hostinger), puis `deploy --update-images` et `verify`. Le kit 1.4.0 ajoute le jeton de déploiement des cellules et relance le raccordement du cockpit tout seul.
 
-## Passer d'une version 1.x à 2.0.0
+## Mettre à jour vers 2.1.0
 
-Mets le plugin à jour (`claude plugin update ottho-hermes-vps@ottho`, ou `codex plugin marketplace upgrade ottho`), relance le skill `start` : il reprend ton état, retire l'ancienne phase Paperclip et réinstalle le kit 2.0.0 sur le serveur. Ton plan 1.x reste valable (la clé `paperclip` est ignorée). Un Paperclip déjà installé par le kit 1.x reste en place et n'est plus géré par le kit ni affiché par le cockpit : garde-le avec sa propre interface, ou arrête-le toi-même (`sudo docker compose -f /docker/paperclip/docker-compose.yml down`, ses données restent dans `/docker/paperclip/data`). Après la mise à jour : `deploy`, `cockpit` si tu l'as, puis `verify`.
+Mets le plugin à jour (`claude plugin update ottho-hermes-vps@ottho`, ou `codex plugin marketplace upgrade ottho`), puis relance le skill `start` : il reprend ton état et propose `vps.sh upload` (kit 2.1.0 sur le serveur). Ton plan reste valable. Depuis la 1.x : rien ne change pour Paperclip (installé ou refusé, ton choix est gardé). Depuis la 2.0.0 (sept phases, sans Paperclip) : `start` te propose la phase 6, Paperclip, et n'installe rien si tu refuses. Après la mise à jour : `deploy`, `cockpit` si tu l'as, puis `verify`.
 
 ## Historique
 
-- **2.0.0 (17/12/2026)** : version allégée.
+- **2.1.0 (17/12/2026)** : Paperclip revient, **en option**. La phase 6 le propose, un refus n'installe rien, et la question revient à chaque reprise du parcours ; numérotation des 8 phases de la 1.x rétablie (vérification 7, cockpit 8), `secret paperclip` et `ottho-hermes paperclip` rétablis. Le cockpit ne l'affiche pas (Paperclip garde sa propre interface). Tout le reste de la 2.0.0 est gardé : Hermes v1.0.6, OVHcloud, `verify` plus patient, organisation 1.x nettoyée.
+- **2.0.0 (17/12/2026)** : version allégée, remplacée le jour même par la 2.1.0.
   - Paperclip retiré du parcours, du kit (`ottho-hermes paperclip`, `secret paperclip`, contrôles `verify`), du cockpit (page, API, scène QG) et de la documentation : 7 phases au lieu de 8, moins de mémoire à prévoir.
   - Hermes v1.0.6 par défaut (sortie le 16/12/2026 ; versions « patch » depuis v1.0.3, interfaces utilisées par le kit inchangées).
   - `verify` juste après `deploy` : en v1.0.6, le serveur API d'une cellule relancée n'écoute qu'après le chargement de ses profils ; une connexion refusée sur un lien entre cellules est relue toutes les 5 s, 60 s au plus (avant : échec à tort « canal : sans clé 0, avec clé 0 »). De même, une cellule « starting » (conteneur relancé, VPS redémarré : 60 à 75 s en v1.0.6) est relue 120 s au plus avant de conclure ; `status` reste instantané.

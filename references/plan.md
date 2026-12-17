@@ -24,11 +24,12 @@ bash .ottho-hermes/vps plan org-yaml   # organigramme généré
       "mission": "Piloter l'organisation et me rendre compte chaque matin.", "reports_to": null,
       "model": { "provider": "openrouter", "model": "<identifiant vérifié chez le fournisseur>" } }
   ],
+  "paperclip": { "enabled": false },
   "cockpit": { "enabled": false }
 }
 ```
 
-Avec un domaine à toi (n'importe quel registraire) : `base_domain`, `acme_email`, `traefik.mode: "install"` (ou `reuse` si un Traefik tourne déjà), puis le cockpit si tu le veux.
+Avec un domaine à toi (n'importe quel registraire) : `base_domain`, `acme_email`, `traefik.mode: "install"` (ou `reuse` si un Traefik tourne déjà), puis cockpit et Paperclip si tu les veux.
 
 ## Exemple complet (deux cellules, VPS Hostinger)
 
@@ -62,6 +63,7 @@ Avec un domaine à toi (n'importe quel registraire) : `base_domain`, `acme_email
       "mission": "Rédiger les synthèses demandées par Veille.", "reports_to": "veille", "bot": false,
       "model": { "provider": "openrouter", "model": "<…>" } }
   ],
+  "paperclip": { "enabled": true, "hostname": "paperclip-a1b2", "mem_limit_mb": 1600 },
   "cockpit": { "enabled": true, "hostname": "cockpit-a1b2", "native_hostname": "natif-a1b2" }
 }
 ```
@@ -77,8 +79,8 @@ Avec un domaine à toi (n'importe quel registraire) : `base_domain`, `acme_email
 | `agents.profile` | minuscules et chiffres seulement (contrainte Hermes), unique par cellule, jamais `default` |
 | `role` | `maitre` (exactement un), `cadre` (rend compte au maître), `equipe` (rend compte à un cadre, **même cellule** que lui), `perso` (hors hiérarchie) |
 | `model` | `provider` = identifiant Hermes du fournisseur (`openrouter`, `anthropic`, `openai`, `openai-codex`, `deepseek`, `hostinger-router` avec l'image Hostinger…) ; `model` = identifiant **vérifié** chez ce fournisseur, jamais inventé |
-| `traefik.mode` | `install` (le kit installe Traefik, exige `acme_email`), `reuse` (un Traefik tourne déjà, ex. catalogue Hostinger) ou `none` (aucune entrée web : pas de cockpit, pas de domaine) |
-| `cockpit.hostname`, `cockpit.native_hostname` | sous-domaine simple ; sur Hostinger, suffixe aléatoire de 4 caractères comme le catalogue (`cockpit-a1b2`) |
+| `traefik.mode` | `install` (le kit installe Traefik, exige `acme_email`), `reuse` (un Traefik tourne déjà, ex. catalogue Hostinger) ou `none` (aucune entrée web : ni cockpit ni Paperclip, pas de domaine) |
+| `paperclip.hostname`, `cockpit.*` | sous-domaine simple ; sur Hostinger, suffixe aléatoire de 4 caractères comme le catalogue (`cockpit-a1b2`) |
 
 ## Ce que le kit en déduit
 

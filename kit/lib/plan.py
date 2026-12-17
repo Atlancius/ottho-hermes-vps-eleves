@@ -47,7 +47,7 @@ def normalize(p):
     p["network"] = net
     p.setdefault("timezone", "Etc/UTC")
     p.setdefault("language", "français")
-    p.pop("paperclip", None)  # option retirée en 2.0.0 : clé d'un ancien plan ignorée
+    p.setdefault("paperclip", {"enabled": False})
     p.setdefault("cockpit", {"enabled": False})
     p.setdefault("security", {})
     tr = p.setdefault("traefik", {})
@@ -177,6 +177,12 @@ def validate(p):
             errs.append(f"agent {aid}: model.provider et model.model requis")
         if role == "equipe" and a.get("cell") != (by_id.get(rt) or {}).get("cell"):
             errs.append(f"agent {aid}: un équipier vit dans la cellule de son cadre (Kanban partagé)")
+    pc = p.get("paperclip") or {}
+    if pc.get("enabled") and not ID_RE.match(pc.get("hostname") or ""):
+        errs.append("paperclip.hostname invalide (sous-domaine simple)")
+    if "mem_limit_mb" in pc and not (isinstance(pc["mem_limit_mb"], int) and not isinstance(pc["mem_limit_mb"], bool)
+                                     and 768 <= pc["mem_limit_mb"] <= 8192):
+        errs.append("paperclip.mem_limit_mb : entier entre 768 et 8192")
     # Champs recopiés dans des fichiers compose ou YAML : formats stricts (aucune injection possible).
     tz = p.get("timezone") or ""
     if not re.match(r"^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+){0,2}$", tz):
@@ -214,8 +220,8 @@ def validate(p):
     tr = p.get("traefik") or {}
     if tr.get("mode") not in ("install", "reuse", "none"):
         errs.append("traefik.mode : install, reuse ou none")
-    if tr.get("mode") == "none" and ck.get("enabled"):
-        errs.append("le cockpit passe par HTTPS : traefik.mode install ou reuse, avec un domaine")
+    if tr.get("mode") == "none" and (ck.get("enabled") or pc.get("enabled")):
+        errs.append("cockpit et Paperclip passent par HTTPS : traefik.mode install ou reuse, avec un domaine")
     if tr.get("mode") == "install" and not re.match(r"^[^@\s]+@[^@\s]+\.[a-z]{2,}$", p.get("acme_email") or ""):
         errs.append("acme_email requis pour installer Traefik (certificats Let's Encrypt)")
     return errs
@@ -399,7 +405,8 @@ def soul(p, agent_id, templates_dir):
 
 
 def org_strip_paperclip(org):
-    """Organisation d'une installation 1.x : retire les agents Paperclip (option retirée en 2.0.0).
+    """Organisation écrite par un cockpit 1.x : retire les agents Paperclip (le cockpit 2.x ne les gère plus ;
+    Paperclip lui-même reste une option du parcours, pilotée par sa propre interface).
 
     Rend (organisation, identifiants retirés, nombre de champs paperclip_id retirés) ; lève ValueError si un agent restant rend compte à un agent
     retiré (cas à trancher par la personne : deploy --rewrite-org)."""

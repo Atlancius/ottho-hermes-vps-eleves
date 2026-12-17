@@ -8,6 +8,7 @@
 #                                                     copiée dans tous les profils de la cellule (ou de toutes)
 #   sudo ottho-hermes secret login <agent> <fournisseur>
 #                                                     connexion OAuth interactive (ex. openai-codex)
+#   sudo ottho-hermes secret paperclip               compte administrateur de Paperclip
 #   sudo ottho-hermes secret hostinger               jeton API Hostinger (pare-feu géré, facultatif)
 #   sudo ottho-hermes secret list                    quels secrets sont présents (oui/non, jamais la valeur)
 # shellcheck source=../lib/common.sh
@@ -138,6 +139,25 @@ except Exception: print("")')"
     echo "Connexion $provider pour le profil $profile (suis les instructions affichées par Hermes)."
     docker exec -it -u hermes "hermes-$cell" hermes -p "$profile" auth add "$provider"
     restart_cell "$cell"
+    ;;
+
+  paperclip)
+    need_tty
+    dir="$(plan_get paperclip.dir 2>/dev/null || true)"; dir="${dir:-/docker/paperclip}"
+    install -d -m 755 "$dir"
+    envf="$dir/.env.admin"
+    [ -f "$envf" ] || install -m 600 /dev/null "$envf"
+    # shellcheck disable=SC1112  # apostrophes typographiques voulues
+    printf 'Nom affiché de l’administrateur : ' >/dev/tty; IFS= read -r name </dev/tty
+    printf 'E-mail de connexion : ' >/dev/tty; IFS= read -r email </dev/tty
+    [[ "$email" =~ ^[^@[:space:]]+@[^@[:space:]]+\.[a-z]{2,}$ ]] || fail "E-mail invalide."
+    ask_hidden "Mot de passe (12 caractères minimum)" confirm
+    [ "${#REPLY_SECRET}" -ge 12 ] || fail "Mot de passe trop court."
+    printf '%s\n' "${name:-Admin}" | env_set_stdin "$envf" ADMIN_NAME
+    printf '%s\n' "$email" | env_set_stdin "$envf" ADMIN_EMAIL
+    printf '%s\n' "$REPLY_SECRET" | env_set_stdin "$envf" ADMIN_PASSWORD
+    unset REPLY_SECRET
+    ok "Compte administrateur Paperclip enregistré dans $envf (600). Suite : ottho-hermes paperclip"
     ;;
 
   hostinger)

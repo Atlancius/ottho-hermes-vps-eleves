@@ -1,15 +1,15 @@
 ---
 name: cockpit
-description: Phase 7 du parcours Ottho Hermes VPS - installe l'interface web Cockpit Hermes (édition apprenant) derrière Traefik en HTTPS - construction de l'image, démon hôte au catalogue fermé, connexion aux dashboards internes des cellules, création du compte avec mot de passe et TOTP par la personne. Déclencheurs - installer le cockpit, interface web de mes agents, phase 7.
+description: Phase 8 du parcours Ottho Hermes VPS - installe l'interface web Cockpit Hermes (édition apprenant) derrière Traefik en HTTPS - construction de l'image, démon hôte au catalogue fermé, connexion aux dashboards internes des cellules, création du compte avec mot de passe et TOTP par la personne. Déclencheurs - installer le cockpit, interface web de mes agents, phase 8.
 ---
 
-# Phase 7 : Cockpit Hermes
+# Phase 8 : Cockpit Hermes
 
-Règles : [regles.md](../../references/regles.md). Prérequis : phases 4, 5 (Traefik) et 6. Commandes : `bash .ottho-hermes/vps` (`vps.sh`).
+Règles : [regles.md](../../references/regles.md). Prérequis : phases 4, 5 (Traefik) et 7. Commandes : `bash .ottho-hermes/vps` (`vps.sh`).
 
 ## 1. Expliquer (4 lignes)
 
-Le cockpit est une page web privée pour voir et piloter tes agents : organisation, discussions, consignes (SOUL), santé du serveur, fichiers des cellules. Une seule adresse publique, protégée par identifiant, mot de passe et code à usage unique (application d'authentification). Il passe par les dashboards internes des cellules (jamais publiés) et par un petit service hôte au catalogue d'actions fermé. L'arrêter n'arrête ni les agents ni Telegram.
+Le cockpit est une page web privée pour voir et piloter tes agents : organisation, discussions, consignes (SOUL), santé du serveur, fichiers des cellules (Paperclip garde sa propre interface : il n'est pas affiché dans le cockpit de cette version). Une seule adresse publique, protégée par identifiant, mot de passe et code à usage unique (application d'authentification). Il passe par les dashboards internes des cellules (jamais publiés) et par un petit service hôte au catalogue d'actions fermé. L'arrêter n'arrête ni les agents ni Telegram.
 
 ## 2. Vérifier le plan
 

@@ -19,5 +19,6 @@
       "mission": "Rédiger les brouillons demandés par Contenu.", "reports_to": "contenu", "bot": false,
       "model": { "provider": "openrouter", "model": "fournisseur/modele-leger" } }
   ],
+  "paperclip": { "enabled": false },
   "cockpit": { "enabled": false }
 }

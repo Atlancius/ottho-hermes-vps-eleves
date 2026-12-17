@@ -183,13 +183,13 @@ def docker_info():
     }
 
 
-KIT_DIRS = ("/docker/cells/", "/docker/cockpit", "/docker/traefik")
+KIT_DIRS = ("/docker/cells/", "/docker/paperclip", "/docker/cockpit", "/docker/traefik")
 
 
 def hostinger(dock, ip, rdns, hostname):
     """VPS Hostinger ou non. Seuls des signaux forts décident (DNS inverse, DMI, projets du catalogue Docker
-    Manager) : un nom d'hôte « srvNNNN » existe chez d'autres hébergeurs, et une image publique de Hostinger
-    installée par le kit (dans ses propres dossiers) sur n'importe quel VPS ne prouve rien."""
+    Manager) : un nom d'hôte « srvNNNN » existe chez d'autres hébergeurs, et l'image Paperclip publique de
+    Hostinger est aussi installée par le kit sur n'importe quel VPS (elle ne prouve donc rien)."""
     strong, weak = [], []
     if re.match(r"^srv\d{5,}", hostname or ""):
         weak.append("hostname srvNNNN")
@@ -265,6 +265,14 @@ def traefik(dock):
             "access_log": "--accesslog" in args, "ping": "--ping" in args,
             "api_insecure": "--api.insecure=true" in args,
         }
+    return None
+
+
+def paperclip(dock):
+    for c in dock.get("containers", []):
+        if role_of(c, "paperclip"):
+            return {"container": c["name"], "image": c.get("image"), "state": c.get("state"),
+                    "compose_dir": c.get("compose_dir"), "ports": c.get("ports")}
     return None
 
 
@@ -360,6 +368,7 @@ def main():
         "docker": dock,
         "hermes": hermes(dock) if dock.get("running") else [],
         "traefik": traefik(dock) if dock.get("running") else None,
+        "paperclip": paperclip(dock) if dock.get("running") else None,
         "listening": listening(),
         "firewall": firewall(),
         "ssh": ssh(),

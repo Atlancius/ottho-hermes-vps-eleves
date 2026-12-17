@@ -4,7 +4,7 @@ Tout ce qui suit est un **plus** sur Hostinger : le parcours marche à l'identiq
 
 ## Reconnaître un VPS Hostinger
 
-L'analyse le détecte par des signaux forts : DNS inverse `*.hstgr.cloud`, fabricant Hostinger (DMI), variable `TRAEFIK_HOST` en `*.hstgr.cloud` des projets du catalogue, images `ghcr.io/hostinger/hvps-*` d'un projet Docker Manager (pas celles que le kit installe lui-même dans ses dossiers). Un nom d'hôte `srvNNNNNN` seul n'est qu'un indice (`weak_signals`) : d'autres hébergeurs l'utilisent. En cas de doute, demande à la personne.
+L'analyse le détecte par des signaux forts : DNS inverse `*.hstgr.cloud`, fabricant Hostinger (DMI), variable `TRAEFIK_HOST` en `*.hstgr.cloud` des projets du catalogue, images `ghcr.io/hostinger/hvps-*` d'un projet Docker Manager (pas celles que le kit installe lui-même, comme Paperclip). Un nom d'hôte `srvNNNNNN` seul n'est qu'un indice (`weak_signals`) : d'autres hébergeurs l'utilisent. En cas de doute, demande à la personne.
 
 ## Ce que le kit réutilise du catalogue Docker Manager
 
@@ -12,6 +12,7 @@ L'analyse le détecte par des signaux forts : DNS inverse `*.hstgr.cloud`, fabri
 |---|---|---|
 | Traefik | projet catalogue `traefik-xxxx`, réseau hôte, entrées `web`/`websecure`, résolveur `letsencrypt` | réutilisé (`traefik.mode: reuse`) : version épinglée, journal d'accès, santé, options TLS ajoutés avec sauvegarde |
 | Hermes Agent | `ghcr.io/hostinger/hvps-hermes-agent` (Hermes officiel + fournisseur Hostinger AI Router + recherche Oxylabs ; `latest` = Hermes v1.0.3 au 14/12/2026) | base des cellules, figée par empreinte ; depuis Hermes 1.0, l'image sert la Webapp de la gateway sur le port 4860 (et non plus le dashboard autonome) avec `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `DASHBOARD_AUTH_SECRET` générés ; le cockpit s'y connecte avec le jeton de déploiement de la cellule ; l'entrée `ottho-uid-first` du kit garde l'uid de la cellule quand le conteneur est recréé |
+| Paperclip | `ghcr.io/hostinger/hvps-paperclip` (crée le compte admin au premier démarrage, ferme l'inscription) | projet catalogue existant réutilisé ; sinon installé dans `/docker/paperclip` avec la même image |
 | Noms d'hôte | `<app>-<4 caractères>.srvNNNNNN.hstgr.cloud` | déjà résolus vers le VPS : aucun DNS à créer |
 
 Un Hermes déjà installé par le catalogue (`/docker/hermes-agent-xxxx`, un seul conteneur au dashboard public) n'est **pas** modifié. Propose à la personne de le laisser tel quel, ou de l'arrêter elle-même depuis hPanel une fois les cellules en service (ses données restent dans son dossier).
