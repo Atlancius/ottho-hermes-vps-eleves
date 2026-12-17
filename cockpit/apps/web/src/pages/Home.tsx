@@ -10,7 +10,7 @@ import { HomeScene } from "../home/HomeScene";
 import { countStates, StateLegend } from "../home/states";
 import { useNow, useOrgIndex } from "../hooks";
 import type { Agent, Overview, State } from "../types";
-import { cellLabel, cellStyle, PAPERCLIP_COLOR } from "../cells";
+import { cellLabel, cellStyle } from "../cells";
 import { ago, cx, fmtNum, fmtTime, STATE_LABEL } from "../util";
 
 const dayFmt = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long" });
@@ -148,9 +148,8 @@ export function HomePage() {
             </div>
             <div className="tiles tiles-compact">
               {data.cells.map((c) => (
-                <CellTile key={c.id} cell={c} agents={agents.filter((a) => a.kind !== "paperclip" && a.cell === c.id)} now={now} />
+                <CellTile key={c.id} cell={c} agents={agents.filter((a) => a.cell === c.id)} now={now} />
               ))}
-              {data.paperclip && <ServiceTile title="Paperclip" color={PAPERCLIP_COLOR} state={data.paperclip.status} summary={data.paperclip.summary} asOf={data.paperclip.asOf} now={now} to="/paperclip" />}
               <ServiceTile
                 title="Serveur"
                 state={data.host.status}
@@ -323,11 +322,11 @@ function CellTile({ cell, agents, now }: { cell: Overview["cells"][number]; agen
   );
 }
 
-function ServiceTile({ title, state, summary, asOf, now, to, color }: { title: string; state: State; summary: string; asOf: number | null; now: number; to: string; color?: string }) {
+function ServiceTile({ title, state, summary, asOf, now, to }: { title: string; state: State; summary: string; asOf: number | null; now: number; to: string }) {
   return (
-    <Link to={to} className="card tile service-tile" style={color ? ({ "--cell": color } as CSSProperties) : undefined}>
+    <Link to={to} className="card tile service-tile">
       <div className="tile-top">
-        <span className={cx("tile-planet", !color && "is-neutral")} aria-hidden="true" />
+        <span className="tile-planet is-neutral" aria-hidden="true" />
         <span className="tile-name">{title}</span>
         <span className={cx("badge", `badge-${state}`)}>{stateWord(state)}</span>
       </div>

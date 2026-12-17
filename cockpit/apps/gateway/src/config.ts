@@ -11,10 +11,6 @@ const Env = z.object({
   COCKPIT_NATIVE_ORIGIN: z.string().default(""),
   COCKPIT_CELLS_FILE: z.string().default("/run/secrets/cells.json"),
   COCKPIT_HOSTD_SOCKET: z.string().default("/run/cockpit-hostd/hostd.sock"),
-  COCKPIT_PAPERCLIP_URL: z.string().default(""),
-  COCKPIT_PAPERCLIP_KEY_FILE: z.string().default("/run/secrets/paperclip.env"),
-  COCKPIT_PAPERCLIP_COMPANY: z.string().default(""),
-  COCKPIT_PAPERCLIP_HOST: z.string().default(""),
   COCKPIT_TRUST_PROXY: z.enum(["0", "1"]).default("1"),
   /** Coupe-circuit des notifications Telegram (instances de test). */
   COCKPIT_NOTIFY: z.enum(["0", "1"]).default("1"),
@@ -81,14 +77,5 @@ export function loadCells(): Map<CellId, CellEntry> {
   } catch {
     console.warn(`cells.json illisible (${env.COCKPIT_CELLS_FILE}) : aucune cellule`);
     return new Map();
-  }
-}
-
-export function loadPaperclipKey(): string {
-  try {
-    const line = readFileSync(env.COCKPIT_PAPERCLIP_KEY_FILE, "utf8").split("\n").find((l) => l.startsWith("PAPERCLIP_COCKPIT_API_KEY="));
-    return line ? line.slice("PAPERCLIP_COCKPIT_API_KEY=".length).trim() : "";
-  } catch {
-    return "";
   }
 }

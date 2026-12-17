@@ -4,24 +4,21 @@
 import { CELL_PALETTE, getCells } from "../cells";
 import type { Agent, AgentState, Org, Team } from "../types";
 import { toMs } from "../util";
-import { ATELIER_COLOR, ATELIER_NAME, ATELIER_ZONE, FELT_VARIANTS, OTHER_COLOR, OTHER_NAME, OTHER_SHELL, OTHER_ZONE, STALE_AFTER_MS, type FeltVariant } from "./constants";
+import { OTHER_COLOR, OTHER_NAME, OTHER_SHELL, OTHER_ZONE, STALE_AFTER_MS } from "./constants";
 import type { ZoneSpec } from "./layout";
 
 export type SoftVariant = "s01" | "s02" | "s03";
-export type RobotKind = SoftVariant | FeltVariant["id"];
 
 export type AgentView = {
   id: string;
   name: string;
   kind: Agent["kind"];
   role: Agent["role"];
-  /** Zone du QG : identifiant d'une cellule connue, ATELIER_ZONE (Paperclip) ou OTHER_ZONE. */
+  /** Zone du QG : identifiant d'une cellule connue ou OTHER_ZONE. */
   zone: string;
-  family: "soft" | "felt";
-  variant: RobotKind;
-  /** Couleur de coque (Soft 3D) ou de feutrine (Paperclip). */
+  variant: SoftVariant;
+  /** Couleur de coque (Soft 3D). */
   color: string;
-  felt: FeltVariant | null;
   state: AgentState;
   /** Profil désactivé dans l'organisation (status: sleeping). */
   orgSleeping: boolean;
@@ -80,7 +77,6 @@ function softVariant(role: Agent["role"]): SoftVariant {
 export function buildViews(org: Org | undefined, now: number, forceUnknown: boolean): AgentView[] {
   if (!org) return [];
   const cells = new Map(qgCells(org).map((c) => [c.id, c]));
-  let paperclipIndex = 0;
   return org.agents.map((a): AgentView => {
     const asOf = toMs(a.live?.asOf ?? null);
     const lastActivityAt = toMs(a.live?.lastActivityAt ?? null);
@@ -96,29 +92,22 @@ export function buildViews(org: Org | undefined, now: number, forceUnknown: bool
       source: a.live?.source ?? "inconnue",
       task: null,
     };
-    if (a.kind === "paperclip") {
-      const felt = FELT_VARIANTS[paperclipIndex % FELT_VARIANTS.length];
-      paperclipIndex++;
-      return { ...base, zone: ATELIER_ZONE, family: "felt", variant: felt.id, color: felt.body, felt };
-    }
     const cell = a.cell ? cells.get(a.cell) : undefined;
-    return { ...base, zone: cell?.id ?? OTHER_ZONE, family: "soft", variant: softVariant(a.role), color: cell?.color ?? OTHER_SHELL, felt: null };
+    return { ...base, zone: cell?.id ?? OTHER_ZONE, variant: softVariant(a.role), color: cell?.color ?? OTHER_SHELL };
   });
 }
 
 /**
- * Zones du QG : une par cellule (même vide), « hors cellule » si des agents Hermes n'en ont pas,
- * atelier Paperclip si la fonction est active ou si des agents Paperclip existent.
+ * Zones du QG : une par cellule (même vide), « hors cellule » si des agents Hermes n'en ont pas.
  * Une cellule peuplée uniquement d'agents personnels (rôle « perso ») devient un coin salon.
  */
-export function buildZones(org: Org | undefined, views: AgentView[], paperclip: boolean): ZoneSpec[] {
+export function buildZones(org: Org | undefined, views: AgentView[]): ZoneSpec[] {
   const zones: ZoneSpec[] = qgCells(org).map((c) => {
     const members = views.filter((v) => v.zone === c.id);
     const lounge = members.length > 0 && members.every((v) => v.role === "perso");
     return { id: c.id, label: c.label.toUpperCase(), color: c.color, style: lounge ? "lounge" : "office" };
   });
   if (views.some((v) => v.zone === OTHER_ZONE)) zones.push({ id: OTHER_ZONE, label: OTHER_NAME, color: OTHER_COLOR, style: "office" });
-  if (paperclip || views.some((v) => v.zone === ATELIER_ZONE)) zones.push({ id: ATELIER_ZONE, label: ATELIER_NAME, color: ATELIER_COLOR, style: "atelier" });
   return zones;
 }
 

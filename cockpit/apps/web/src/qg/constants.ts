@@ -1,4 +1,4 @@
-// Constantes du QG 3D (F09). Couleurs reprises du kit « Hermes Soft 3D / Feutrine » (apps/web/public/kit).
+// Constantes du QG 3D (F09). Couleurs reprises du kit « Hermes Soft 3D » (apps/web/public/kit).
 // Les cellules (libellé, couleur) viennent du registre (cells.ts), jamais d'ici.
 
 import type { AgentState } from "../types";
@@ -23,22 +23,6 @@ export const SOFT = {
   ivory: "#EFE6D6",
 } as const;
 
-/** Kit Feutrine : F01 sauge, F02 terre cuite, F03 lavande, dans l'ordre des agents Paperclip. */
-export const FELT_VARIANTS = [
-  { id: "f01", body: "#858D72", face: "#2C3550", patch: "#E0895A", wing: "#D9A94A", boot: "#E9DCC3" },
-  { id: "f02", body: "#BC784F", face: "#EBDCC0", patch: "#E7D2AC", wing: "#8C977A", boot: "#C77A4E" },
-  { id: "f03", body: "#A295B1", face: "#EBDCC0", patch: "#EBDCC0", wing: "#D9A94A", boot: "#A295B1" },
-] as const;
-export type FeltVariant = (typeof FELT_VARIANTS)[number];
-
-export const FELT = {
-  button: "#A57E45",
-  thread: "#F3EAD7",
-  pupil: "#1F2742",
-  eyeWhite: "#F4EEDF",
-  closed: "#8E8E92",
-} as const;
-
 export const STATE_TONE: Record<AgentState, string> = {
   working: "#7FE3E0",
   idle: "#9AD3A0",
@@ -47,12 +31,8 @@ export const STATE_TONE: Record<AgentState, string> = {
   unknown: "#8B8B94",
 };
 
-/** Zones spéciales du QG. Le « ~ » est interdit dans un identifiant de cellule : aucune collision possible. */
-export const ATELIER_ZONE = "~atelier";
+/** Zone spéciale du QG. Le « ~ » est interdit dans un identifiant de cellule : aucune collision possible. */
 export const OTHER_ZONE = "~autres";
-/** Atelier Paperclip (annexe) : plateau kraft. */
-export const ATELIER_COLOR = "#C9B79A";
-export const ATELIER_NAME = "ATELIER · Paperclip";
 /** Agents Hermes dont la cellule n'est pas déclarée : zone « hors cellule », coque grise. */
 export const OTHER_COLOR = "#9A9AA3";
 export const OTHER_NAME = "HORS CELLULE";

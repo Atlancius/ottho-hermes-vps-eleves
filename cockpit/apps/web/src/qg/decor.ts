@@ -1,11 +1,11 @@
 // Décor de l'agence en low-poly doux : hall, open spaces (moquette teintée, murets, cloisons vitrées,
 // plaque du département), postes (chaise, bureau, écran), bureau du maître, table de réunion,
-// coin salon, atelier (établis, étagères), plantes.
+// coin salon, plantes.
 // Le décor ne capte jamais les clics (seules les zones de clic des robots sont testées).
 // Version allégée : pas de plantes, pas de vitres, pas de petits objets.
 
 import { BoxGeometry, Color, CylinderGeometry, Group, Mesh, SphereGeometry, type Texture, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, type BufferGeometry, type Material } from "three";
-import { FELT_VARIANTS, PLANT, SOFT, THEME, type ThemeMode } from "./constants";
+import { PLANT, SOFT, THEME, type ThemeMode } from "./constants";
 import { FACING } from "./layout";
 import { roundedBoxGeometry } from "./geometry";
 import type { Prop, QgLayout, Station, Zone } from "./layout";
@@ -224,12 +224,6 @@ export class DecorBuilder {
         for (const x of [-0.42, 0.42]) this.put(g, this.rbox(0.14, 0.34, 0.62, 0.06), sofa, x, 0.3, -0.04);
         break;
       }
-      case "stool": {
-        this.put(g, this.cyl(0.2, 0.2, 0.06), this.mat("wood", th.wood, 0.85), 0, 0.27, -0.03);
-        this.put(g, this.cyl(0.035, 0.035, 0.24, 10), this.mat("wood-dark", th.woodDark, 0.9), 0, 0.12, -0.03);
-        this.put(g, this.cyl(0.16, 0.16, 0.02), this.mat("wood-dark", th.woodDark, 0.9), 0, 0.01, -0.03);
-        break;
-      }
     }
   }
 
@@ -292,26 +286,6 @@ export class DecorBuilder {
         this.monitor(g, agentId, 0.48, 0.57, 0.78, 0.6, 0.3);
         this.lamp(g, -0.7, 0.57, 0.78);
         this.put(g, this.rbox(0.34, 0.07, 0.05, 0.015), this.mat("gold", SOFT.gold, 0.42, 0.3), -0.35, 0.605, 1.0);
-        break;
-      }
-      case "bench": {
-        const wood = this.mat("wood", th.wood, 0.85);
-        const dark = this.mat("wood-dark", th.woodDark, 0.9);
-        this.put(g, this.rbox(1.1, 0.07, 0.52, 0.02), wood, 0, 0.535, 0.52);
-        for (const [x, z] of [
-          [-0.48, 0.32],
-          [0.48, 0.32],
-          [-0.48, 0.72],
-          [0.48, 0.72],
-        ] as const) {
-          this.put(g, this.cyl(0.035, 0.035, 0.5, 10), dark, x, 0.25, z);
-        }
-        if (!this.lite) {
-          // Bobines de fil et coupon de feutrine sur l'établi.
-          this.put(g, this.cyl(0.05, 0.05, 0.09, 12), this.mat("spool-a", FELT_VARIANTS[0].wing, 1), 0.32, 0.615, 0.6);
-          this.put(g, this.cyl(0.045, 0.045, 0.08, 12), this.mat("spool-b", FELT_VARIANTS[2].body, 1), 0.42, 0.61, 0.46);
-          this.put(g, this.box(0.3, 0.012, 0.22), this.mat("coupon", FELT_VARIANTS[1].body, 1), -0.2, 0.577, 0.55, false);
-        }
         break;
       }
       case "none":
@@ -400,30 +374,6 @@ export class DecorBuilder {
         m.position.y = -FLOOR_Y + 0.004;
         m.renderOrder = 1;
         g.add(m);
-        return g;
-      }
-      case "shelves": {
-        const wood = this.mat("wood", th.wood, 0.85);
-        const dark = this.mat("wood-dark", th.woodDark, 0.9);
-        const w = p.w;
-        for (const x of [-w / 2, w / 2]) this.put(g, this.box(0.05, 1.3, 0.34), dark, x, 0.65, 0);
-        for (const y of [0.04, 0.46, 0.88, 1.28]) this.put(g, this.box(w, 0.04, 0.34), wood, 0, y, 0);
-        if (!this.lite) {
-          // Rouleaux de feutrine et boîtes rangés.
-          const colors = [FELT_VARIANTS[0].body, FELT_VARIANTS[1].body, FELT_VARIANTS[2].body, FELT_VARIANTS[0].wing];
-          let i = 0;
-          for (const y of [0.06, 0.48, 0.9]) {
-            for (let k = 0; k < 3; k++) {
-              const x = -w / 2 + 0.35 + ((w - 0.7) * k) / 2;
-              const c = colors[i++ % colors.length];
-              if ((i + k) % 2 === 0) this.put(g, this.box(0.26, 0.2, 0.24), this.mat("crate", c, 1), x, y + 0.12, 0);
-              else {
-                const roll = this.put(g, this.cyl(0.08, 0.08, 0.3, 12), this.mat("roll", c, 1), x, y + 0.1, 0);
-                roll.rotation.z = Math.PI / 2;
-              }
-            }
-          }
-        }
         return g;
       }
     }

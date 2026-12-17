@@ -92,8 +92,6 @@ import plan as planlib
 p = planlib.load(sys.argv[1])
 d = planlib.derive(p)
 actionable = {c["container"]: ["start", "stop", "restart"] for c in d["cells"].values()}
-if (p.get("paperclip") or {}).get("enabled"):
-    actionable["paperclip"] = ["restart"]
 protected = ["cockpit-gateway"]
 out = subprocess.run(["docker", "ps", "--format", "{{.Names}} {{.Image}}"], capture_output=True, text=True).stdout
 protected += [l.split()[0] for l in out.splitlines() if "traefik" in l.lower()]
@@ -177,7 +175,6 @@ else
     printf 'COMPOSE_FILE=%s\n' "$files"
     printf 'COCKPIT_VERSION=%s\nCOCKPIT_HOSTNAME=%s\nCOCKPIT_NATIVE_HOSTNAME=%s\n' "$VERSION" "$HOST" "$NATIVE"
     printf 'COCKPIT_BUS_NETWORK=%s\nCOCKPIT_IP=%s\nCOCKPIT_FEATURES=files,storage\n' "$BUS" "$GW_IP"
-    printf 'COCKPIT_PAPERCLIP_URL=\nCOCKPIT_PAPERCLIP_HOST=\nCOCKPIT_PAPERCLIP_COMPANY=\n'
     printf 'TRAEFIK_ENTRYPOINT=%s\nTRAEFIK_CERTRESOLVER=%s\nCOCKPIT_TRAEFIK_NETWORK=%s\n' \
       "$(plan_get traefik.entrypoint)" "$(plan_get traefik.certresolver)" "$tr_net"
     printf 'TZ=%s\nCOCKPIT_ORG_CHECK_AT=07:30\nCOCKPIT_TOTP_ISSUER=Cockpit Hermes\n' "$(plan_get timezone)"

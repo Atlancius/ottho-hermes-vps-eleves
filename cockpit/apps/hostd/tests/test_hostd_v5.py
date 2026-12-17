@@ -188,7 +188,7 @@ class TestFonctions(ApprenantBase):
                      {"paths": {"telegram_env": "relatif.env"}}, {"paths": {"backups_dir": None}}):
             with self.assertRaises(h.ConfigError, msg=over):
                 h.validate_config(merged(over))
-        self.assertEqual(len(h.FEATURES), 11)
+        self.assertEqual(len(h.FEATURES), 10)
         h.validate_config(merged({"features": list(h.FEATURES)}))
 
 

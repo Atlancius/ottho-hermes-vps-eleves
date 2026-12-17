@@ -10,7 +10,6 @@ import { HomePage } from "./pages/Home";
 import { MemoirePage } from "./pages/Memoire";
 import { DemanderPage, FeatureGate, JournalPage, NotFoundPage } from "./pages/Misc";
 import { NativePage } from "./pages/Native";
-import { PaperclipPage } from "./pages/Paperclip";
 import { SalonsPage } from "./pages/Salons";
 import { ServeurPage } from "./pages/Serveur";
 
@@ -35,7 +34,6 @@ export function App() {
           <Route path="agents/:id" element={<AgentDetailPage />} />
           <Route path="salons" element={<SalonsPage />} />
           <Route path="qg" element={lazyPage(<QgPage />, "Le QG se met en place…")} />
-          <Route path="paperclip" element={<FeatureGate feature="paperclip"><PaperclipPage /></FeatureGate>} />
           <Route path="memoire" element={<FeatureGate feature="files"><MemoirePage /></FeatureGate>} />
           <Route path="serveur" element={<ServeurPage />} />
           <Route path="fichiers" element={<FeatureGate feature={["files", "storage"]}><FichiersPage /></FeatureGate>} />

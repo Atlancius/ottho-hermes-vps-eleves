@@ -3,7 +3,7 @@ name: securite
 description: Phase 5 du parcours Ottho Hermes VPS - durcit le serveur sans risque de blocage, chez tout hébergeur - Traefik épinglé et journalisé avec TLS strict (si domaine), pare-feu UFW (et pare-feu hPanel en option sur Hostinger), fail2ban, SSH par clé uniquement, mises à jour de sécurité automatiques, réglages noyau, audit des conteneurs. Déclencheurs - sécuriser mon VPS, traefik, pare-feu, phase 5.
 ---
 
-# Phase 5 — Sécurité
+# Phase 5 : sécurité
 
 Règles : [regles.md](../../references/regles.md). Prérequis : phase 4 faite. Commandes : `bash .ottho-hermes/vps` (`vps.sh`).
 

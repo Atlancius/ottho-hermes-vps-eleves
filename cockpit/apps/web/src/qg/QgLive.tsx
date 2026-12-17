@@ -5,7 +5,6 @@
 import { useCallback, useMemo, useState, type CSSProperties } from "react";
 import { useNavigate } from "react-router-dom";
 import { mockActive } from "../api";
-import { useCapabilities } from "../capabilities";
 import { useCells } from "../cells";
 import { useApi, useNow } from "../hooks";
 import type { AgentState, Org, Team } from "../types";
@@ -49,11 +48,10 @@ export function QgLive({ variant = "full", height, onSelectAgent, onProgress }: 
     return raw ? resolveActivity(raw, data) : null;
   }, [demo, data, now, raw]);
 
-  // Registre des cellules et fonctions actives : relus en direct (une cellule ajoutée apparaît sans recharger).
+  // Registre des cellules : relu en direct (une cellule ajoutée apparaît sans recharger).
   const cells = useCells();
-  const { paperclip } = useCapabilities();
   const views = useMemo(() => applyActivity(buildViews(data, now, !!error), activity, now), [data, now, error, activity, cells]);
-  const zones = useMemo(() => buildZones(data, views, paperclip), [data, views, paperclip, cells]);
+  const zones = useMemo(() => buildZones(data, views), [data, views, cells]);
   const teams = data?.teams ?? NO_TEAMS;
 
   // Liens stables tant que leur ensemble ne change pas (évite de relancer les fondus).

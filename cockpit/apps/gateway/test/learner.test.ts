@@ -58,20 +58,19 @@ describe("fonctions activables (COCKPIT_FEATURES)", () => {
     expect(parseFeatureList("  ")).toBeNull();
     expect([...parseFeatureList("files, Storage,foo,notify")!]).toEqual(["files", "storage", "notify"]);
   });
-  test("défaut : files + storage, + paperclip si l'URL est définie, + notify si Telegram est configuré", () => {
-    expect([...resolveFeatures(null, { paperclipConfigured: false, telegram: false })].sort()).toEqual(["files", "storage"]);
-    expect([...resolveFeatures(null, { paperclipConfigured: true, telegram: true })].sort()).toEqual(["files", "notify", "paperclip", "storage"]);
+  test("défaut : files + storage, + notify si Telegram est configuré", () => {
+    expect([...resolveFeatures(null, { telegram: false })].sort()).toEqual(["files", "storage"]);
+    expect([...resolveFeatures(null, { telegram: true })].sort()).toEqual(["files", "notify", "storage"]);
   });
-  test("liste explicite ; fonctions absentes de l'édition toujours coupées ; paperclip exige sa configuration", () => {
-    const l = parseFeatureList("files,publication,galaxy,console,paperclip");
-    expect([...resolveFeatures(l, { paperclipConfigured: false, telegram: true })]).toEqual(["files"]);
-    expect([...resolveFeatures(parseFeatureList("paperclip"), { paperclipConfigured: true, telegram: false })]).toEqual(["paperclip"]);
+  test("liste explicite ; fonctions absentes de l'édition toujours coupées", () => {
+    const l = parseFeatureList("files,publication,galaxy,console,notify");
+    expect([...resolveFeatures(l, { telegram: true })]).toEqual(["files", "notify"]);
+    expect([...resolveFeatures(parseFeatureList("storage,heavy"), { telegram: false })]).toEqual(["storage"]);
   });
   test("routes rattachées à leur fonction", () => {
     expect(featureOfPath("/api/files/list")).toBe("files");
     expect(featureOfPath("/api/trash/restore")).toBe("files");
     expect(featureOfPath("/api/storage/cleanup")).toBe("storage");
-    expect(featureOfPath("/api/paperclip/overview")).toBe("paperclip");
     expect(featureOfPath("/api/publication/days")).toBe("publication");
     expect(featureOfPath("/api/heavy")).toBe("heavy");
     expect(featureOfPath("/api/host/backups")).toBe("backups");

@@ -15,10 +15,10 @@ Source unique pour le client web (`apps/web`), le serveur (`apps/gateway`) et le
 
 | Méthode | Chemin | Réponse |
 |---|---|---|
-| GET | `/api/capabilities` | `{paperclip, files, storage, publication, galaxy, sas, console, heavy, alignment, backups, notify}` : booléens (seuls `paperclip`, `files`, `storage`, `notify` peuvent valoir `true` dans cette édition) |
+| GET | `/api/capabilities` | `{files, storage, publication, galaxy, sas, console, heavy, alignment, backups, notify}` : booléens (seuls `files`, `storage`, `notify` peuvent valoir `true` dans cette édition) |
 | GET | `/api/cells` | `Array<{id, label, color, container}>` dans l'ordre de `cells.json` (1 à 8 cellules) |
 
-Routes par fonction : `files` → `/api/files/*`, `/api/trash*` ; `storage` → `/api/storage*` ; `paperclip` → `/api/paperclip/*` ; `notify` → messages Telegram (aucune route). Les préfixes des autres éditions (`/api/publication`, `/api/galaxy`, `/api/sas`, `/api/console`, `/api/heavy`, `/api/restic`, `/api/alignment`, `/api/host/backups`, `/api/host/crons`) répondent toujours `disabled`.
+Routes par fonction : `files` → `/api/files/*`, `/api/trash*` ; `storage` → `/api/storage*` ; `notify` → messages Telegram (aucune route). Les préfixes des autres éditions (`/api/publication`, `/api/galaxy`, `/api/sas`, `/api/console`, `/api/heavy`, `/api/restic`, `/api/alignment`, `/api/host/backups`, `/api/host/crons`) répondent toujours `disabled`.
 
 ## Authentification — `/api/auth`
 
@@ -41,7 +41,6 @@ type Overview = {
   host: { status: State; summary: string; asOf: number|null; cpuPct?: number; memAvailableMb?: number; load5?: number; diskPct?: number; stealPct?: number } ;
   cells: Array<{ id: string; label: string; color: string; status: State; summary: string; asOf: number|null;
                  dashboard: { ok: boolean; latencyMs: number|null }; agents: number }>;
-  paperclip: { status: State; summary: string; asOf: number|null } | null;   // null si la fonction paperclip est coupée
   anomalies: Anomaly[];          // triées : error puis warn, plus récentes d'abord
   nextStep: { title: string; detail: string; link: string } | null;   // carte « prochaine étape »
 };
@@ -58,8 +57,8 @@ type Anomaly = { id: string; severity: "error"|"warn"; title: string; detail: st
 | GET | `/api/agents/:id/sessions/:sid/messages` | `{messages: Array<{id, role: "user"|"assistant"|"tool"|"system", content: string, ts: number, origin: string|null}>}` |
 
 ```ts
-type Agent = { id: string; kind: "hermes"|"paperclip"; cell?: string; profile?: string; paperclip_id?: string;
-  role: "maitre"|"cadre"|"equipe"|"perso"|"systeme"|"paperclip"; name: string; status: "active"|"sleeping";
+type Agent = { id: string; kind: "hermes"; cell?: string; profile?: string;
+  role: "maitre"|"cadre"|"equipe"|"perso"|"systeme"; name: string; status: "active"|"sleeping";
   reports_to: string|null; bot: boolean; chat: boolean;
   live: { state: AgentState; lastActivityAt: number|null; source: string; asOf: number } };
 type Session = { id: string; source: string; title: string|null; lastActivityAt: number|null; messageCount: number; ended: boolean };
@@ -93,10 +92,6 @@ type Gap = { kind: "missing_in_org"|"missing_profile"; cell: string; profile: st
 
 - GET `/api/search?q=` → `Array<{type: "agent"|"session"|"page"|"container", title, subtitle, link}>` (pages des fonctions coupées exclues).
 
-## Paperclip (fonction `paperclip`)
-
-- GET `/api/paperclip/overview` → `{agents: [...], issues: [...], runs: [...], costs: {...}, asOf, publicUrl: string|null}`.
-
 ## Protocole `cockpit-hostd`
 
 Socket unix `/run/cockpit-hostd/hostd.sock`. Une requête par connexion : une ligne JSON `{"op": "<nom>", "args": {...}, "actor": "<compte enrôlé du cockpit>", "request_id": "<uuid>"}`, réponse une ligne JSON `{"ok": true, "data": ...}` ou `{"ok": false, "error": "<code>", "message": "..."}`. Toute opération est journalisée (`/var/log/cockpit-hostd.log`, JSON par ligne). Opérations inconnues → `unknown_op` ; opération d'une fonction coupée ou d'une autre édition → `disabled`. Opération `capabilities` → `{version, edition, features, telegram, cells}`. Catalogue fermé : voir `apps/hostd/README.md`.
@@ -119,10 +114,6 @@ Socket unix `/run/cockpit-hostd/hostd.sock`. Une requête par connexion : une li
 | GET `/api/trash` · POST `/api/trash/restore {name}` · POST `/api/trash/empty` (TOTP) | |
 | GET `/api/storage` | `{state:"computing"|"ready", zones, trash, varLog, docker, disk, asOf}` |
 | GET `/api/storage/cleanup` | `[{id, label, description, estimatedBytes}]` ; POST `{items}` (TOTP) → `{freedBytes, results}` |
-
-### Paperclip : pilotage
-- GET `/api/paperclip/overview|approvals|routines`, `/api/paperclip/issues/:id`, `/api/paperclip/runs/:id/log`.
-- POST `/api/paperclip/issues`, PATCH `/api/paperclip/issues/:id`, POST `/api/paperclip/issues/:id/comments`, POST `/api/paperclip/approvals/:id/approve|reject|request-revision` (TOTP), POST `/api/paperclip/agents/:id/pause (TOTP)|resume|wakeup|clear-error`, POST `/api/paperclip/routines/:id/run`.
 
 ## Cycle de vie des agents et activité
 

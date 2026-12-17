@@ -8,7 +8,6 @@
 #                                                     copiée dans tous les profils de la cellule (ou de toutes)
 #   sudo ottho-hermes secret login <agent> <fournisseur>
 #                                                     connexion OAuth interactive (ex. openai-codex)
-#   sudo ottho-hermes secret paperclip               compte administrateur de Paperclip
 #   sudo ottho-hermes secret hostinger               jeton API Hostinger (pare-feu géré, facultatif)
 #   sudo ottho-hermes secret list                    quels secrets sont présents (oui/non, jamais la valeur)
 # shellcheck source=../lib/common.sh
@@ -16,7 +15,7 @@
 need_root
 plan_require
 
-usage() { sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; }
 
 need_tty() {
   [ -t 0 ] || fail "Cette commande se lance toi-même dans un terminal (saisie masquée) : ssh -t <serveur> sudo ottho-hermes secret …"
@@ -141,25 +140,6 @@ except Exception: print("")')"
     restart_cell "$cell"
     ;;
 
-  paperclip)
-    need_tty
-    dir="$(plan_get paperclip.dir 2>/dev/null || true)"; dir="${dir:-/docker/paperclip}"
-    install -d -m 755 "$dir"
-    envf="$dir/.env.admin"
-    [ -f "$envf" ] || install -m 600 /dev/null "$envf"
-    # shellcheck disable=SC1112  # apostrophes typographiques voulues
-    printf 'Nom affiché de l’administrateur : ' >/dev/tty; IFS= read -r name </dev/tty
-    printf 'E-mail de connexion : ' >/dev/tty; IFS= read -r email </dev/tty
-    [[ "$email" =~ ^[^@[:space:]]+@[^@[:space:]]+\.[a-z]{2,}$ ]] || fail "E-mail invalide."
-    ask_hidden "Mot de passe (12 caractères minimum)" confirm
-    [ "${#REPLY_SECRET}" -ge 12 ] || fail "Mot de passe trop court."
-    printf '%s\n' "${name:-Admin}" | env_set_stdin "$envf" ADMIN_NAME
-    printf '%s\n' "$email" | env_set_stdin "$envf" ADMIN_EMAIL
-    printf '%s\n' "$REPLY_SECRET" | env_set_stdin "$envf" ADMIN_PASSWORD
-    unset REPLY_SECRET
-    ok "Compte administrateur Paperclip enregistré dans $envf (600). Suite : ottho-hermes paperclip"
-    ;;
-
   hostinger)
     need_tty
     echo "Jeton API Hostinger (hPanel → Profil → API). Il sert seulement au pare-feu géré du VPS."
@@ -188,8 +168,8 @@ print(f"{'agent':<22} {'cellule':<10} {'bot Telegram':<13} {'accès':<7} clés d
 for a in plan["agents"]:
     k = keys(os.path.join(base, a["cell"], "data", "profiles", a["profile"], ".env"))
     models = sorted(x for x in k if x.endswith(("_API_KEY", "_KEY")) and not x.startswith(("API_SERVER", "HERMES_PEER")))
-    print(f"{a['id']:<22} {a['cell']:<10} {'oui' if 'TELEGRAM_BOT_TOKEN' in k else ('—' if not a.get('bot') else 'NON'):<13} "
-          f"{'oui' if 'TELEGRAM_ALLOWED_USERS' in k else ('—' if not a.get('bot') else 'NON'):<7} {', '.join(models) or 'aucune'}")
+    print(f"{a['id']:<22} {a['cell']:<10} {'oui' if 'TELEGRAM_BOT_TOKEN' in k else ('-' if not a.get('bot') else 'NON'):<13} "
+          f"{'oui' if 'TELEGRAM_ALLOWED_USERS' in k else ('-' if not a.get('bot') else 'NON'):<7} {', '.join(models) or 'aucune'}")
 PY
     ;;
 

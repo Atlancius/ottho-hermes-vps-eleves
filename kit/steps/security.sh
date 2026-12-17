@@ -62,11 +62,10 @@ apt_ensure() {
   apt-get update -qq && apt-get install -y -qq "${missing[@]}" >/dev/null
 }
 
-# Hôtes publics du kit (cockpit, écrans natifs, Paperclip) : servent aux règles fail2ban.
+# Hôtes publics du kit (cockpit, écrans natifs) : servent aux règles fail2ban.
 BASE="$(plan_get base_domain 2>/dev/null || true)"
 HOSTS=()
 [ "$(plan_get cockpit.enabled)" = true ] && HOSTS+=("$(plan_get cockpit.hostname).$BASE" "$(plan_get cockpit.native_hostname).$BASE")
-[ "$(plan_get paperclip.enabled)" = true ] && HOSTS+=("$(plan_get paperclip.hostname).$BASE")
 
 # ------------------------------------------------------------------ Traefik
 traefik_container() {

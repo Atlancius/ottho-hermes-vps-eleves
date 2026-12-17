@@ -1,4 +1,4 @@
-Licence Ottho Hermes VPS — version 1.0 (27 novembre 2026)
+Licence Ottho Hermes VPS, version 1.0 (27 novembre 2026)
 
 Copyright (c) 2026 Jeff Martini. Tous droits réservés.
 
@@ -45,7 +45,7 @@ documentation et visuels.
    Les configurations, agents et contenus que le Plugin installe ou génère sur
    vos serveurs vous appartiennent, ou appartiennent à votre client. Les
    logiciels tiers installés (par exemple Hermes Agent, Docker, Traefik,
-   Paperclip) restent soumis à leur propre licence.
+   fail2ban) restent soumis à leur propre licence.
 
 6. Absence de garantie
 

@@ -18,7 +18,6 @@ import {
   IconBuilding,
   IconChat,
   IconChevronDown,
-  IconClip,
   IconFolder,
   IconHome,
   IconList,
@@ -42,7 +41,6 @@ const ICONS: Record<NavIcon, () => ReactNode> = {
   users: () => <IconUsers />,
   chat: () => <IconChat />,
   building: () => <IconBuilding />,
-  clip: () => <IconClip />,
   memory: () => <IconMemory />,
   server: () => <IconServer />,
   folder: () => <IconFolder />,
@@ -264,7 +262,7 @@ export function Layout() {
 
   const navOpen = isMobile ? drawer : !collapsed;
   const o = ov.data;
-  const known = o ? [o.host.status, ...o.cells.map((c) => c.status), ...(o.paperclip ? [o.paperclip.status] : [])].filter((s) => s !== "unknown") : [];
+  const known = o ? [o.host.status, ...o.cells.map((c) => c.status)].filter((s) => s !== "unknown") : [];
   const global: State = known.length ? worstState(known) : "unknown";
 
   return (

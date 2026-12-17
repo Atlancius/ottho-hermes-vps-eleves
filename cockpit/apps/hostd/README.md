@@ -83,7 +83,7 @@ Fichier `/etc/cockpit-hostd/config.json` (root:root 0600). Les clés absentes re
 
 ### `features`
 
-Liste de noms pris dans l'ensemble fixe `paperclip, files, storage, publication, galaxy, sas, console, heavy, alignment, backups, notify` (constante `FEATURES`). Défaut si la clé est absente : `["files", "storage", "notify"]`. Nom inconnu ou doublon → erreur de configuration.
+Liste de noms pris dans l'ensemble fixe `files, storage, publication, galaxy, sas, console, heavy, alignment, backups, notify` (constante `FEATURES`). Défaut si la clé est absente : `["files", "storage", "notify"]`. Nom inconnu ou doublon → erreur de configuration.
 
 | fonction | opérations |
 |---|---|
@@ -91,7 +91,7 @@ Liste de noms pris dans l'ensemble fixe `paperclip, files, storage, publication,
 | `storage` | `storage`, `cleanup_preview`, `cleanup_run` |
 | `notify` | `notify` |
 
-Les autres noms (`paperclip`, `publication`, `sas`, `console`, `heavy`, `alignment`, `backups`, `galaxy`) sont acceptés mais n'activent rien dans cette édition. Les opérations du cœur sont toujours actives.
+Les autres noms (`publication`, `sas`, `console`, `heavy`, `alignment`, `backups`, `galaxy`) sont acceptés mais n'activent rien dans cette édition. Les opérations du cœur sont toujours actives.
 
 ### `cells`
 

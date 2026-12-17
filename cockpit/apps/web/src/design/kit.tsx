@@ -1,8 +1,8 @@
 // Kit graphique des robots (exporté dans public/kit-manga par assets-src/manga-chibi/tools/build_kit.py).
 //   Kit manga « Hermes Manga Chibi » (assets-src/manga-chibi) :
-//     M01 ivoire / orange : par défaut le Maître et les chefs (cadres) — attentif, assuré ;
-//     M02 prune / menthe  : par défaut les agents (équipes, perso, système, Paperclip) — accueillant, salue ;
-//     M03 mini corail     : sous-agents et états vides « doux » — curieux.
+//     M01 ivoire / orange : par défaut le Maître et les chefs (cadres), attentif, assuré ;
+//     M02 prune / menthe  : par défaut les agents (équipes, perso, système), accueillant, salue ;
+//     M03 mini corail     : sous-agents et états vides « doux », curieux.
 //   Premier kit du cockpit (assets-src/kit-classique) : S01–S03 lisses, F01–F03 en feutrine.
 // Chaque agent peut recevoir n'importe lequel des 9 (src/appearance.ts).
 // Deux cadrages : « entier » (robot complet, marges serrées) et « buste » (carré tête + épaules, pour les avatars).

@@ -27,4 +27,4 @@ Liste complète et noms des variables : https://hermes-agent.nousresearch.com/do
 
 - Plafonne le budget chez le fournisseur (OpenRouter : limite de crédit par clé).
 - Un agent qui n'a rien à faire ne coûte rien : pas de tâches planifiées inutiles.
-- Le test de la phase 7 (`verify --deep`) envoie un court message à chaque agent : quelques centimes au plus.
+- Le test de la phase 6 (`verify --deep`) envoie un court message à chaque agent : quelques centimes au plus.

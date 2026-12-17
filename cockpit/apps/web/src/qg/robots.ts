@@ -4,8 +4,6 @@
 // Soft 3D (agents Hermes) : coque satinée, écran facial anthracite, yeux aqua émissifs, accents or champagne.
 //   S01 tête ronde légèrement aplatie = maître (cercle de poitrine et ailettes en or champagne),
 //   S02 tête rectangulaire arrondie = cadres et système, S03 tête sphérique = équipes et agents personnels.
-// Feutrine (agents Paperclip) : feutrine mate à texture de bruit, coutures, boutons, yeux brodés.
-//   F01 sauge (tête carrée, panneau marine), F02 terre cuite (tête ovale), F03 lavande (tête ronde, ventre).
 //
 // Les robots affichés sont les modèles chibi riggés (chibi.ts, crowd.ts) ; ces robots procéduraux
 // ne servent que de repli si les modèles ne se chargent pas.
@@ -29,11 +27,11 @@ import {
   type Object3D,
 } from "three";
 import type { AgentState } from "../types";
-import { FELT, SOFT, type FeltVariant } from "./constants";
+import { SOFT } from "./constants";
 import { frontCapGeometry, roundedBoxGeometry, roundedPanelGeometry, wingletGeometry } from "./geometry";
 import type { AgentView } from "./model";
 import type { ResourceCache } from "./resources";
-import { feltFaceTexture, feltNoiseTexture, indicatorTexture, patchTexture, softFaceTextures } from "./textures";
+import { indicatorTexture, softFaceTextures } from "./textures";
 
 export const ROBOT_HEIGHT = 1.36;
 /** Les robots sont assis à leur poste : assise à 0,30, le corps est relevé d'autant. */
@@ -44,7 +42,6 @@ export type RobotRig = {
   id: string;
   key: string;
   state: AgentState;
-  family: AgentView["family"];
   root: Group;
   pose: Group;
   torso: Object3D;
@@ -58,8 +55,6 @@ export type RobotRig = {
   armBaseZ: number;
   legL: Group;
   legR: Group;
-  indicator: Sprite | null;
-  indicatorY: number;
   zSprite: Sprite | null;
   zMaterial: SpriteMaterial | null;
   hit: Mesh;
@@ -98,33 +93,12 @@ function joint(res: ResourceCache, dim: boolean): MeshStandardMaterial {
   return res.material(`joint:${dim}`, () => new MeshStandardMaterial({ color: tint(SOFT.joint, dim), roughness: 0.6, metalness: 0.05 }));
 }
 
-function feltMat(res: ResourceCache, hex: string, dim: boolean): MeshStandardMaterial {
-  return res.material(`felt:${hex}:${dim}`, () => {
-    const noise = feltNoiseTexture(res);
-    return new MeshStandardMaterial({ color: tint(hex, dim), roughness: 1, metalness: 0, map: noise, bumpMap: res.lite ? null : noise, bumpScale: 1.2 });
-  });
-}
-
-function buttonMat(res: ResourceCache, dim: boolean): MeshStandardMaterial {
-  return res.material(`button:${dim}`, () => new MeshStandardMaterial({ color: tint(FELT.button, dim), roughness: 0.5, metalness: 0.2 }));
-}
-
 function softScreenMat(res: ResourceCache, state: AgentState): MeshStandardMaterial {
   return res.material(`soft-screen:${state}`, () => {
     const { map, emissive } = softFaceTextures(res, state);
     const intensity = state === "sleeping" ? 0 : state === "unknown" ? 0.7 : state === "idle" ? 0.95 : 1.15;
     return new MeshStandardMaterial({ map, emissiveMap: emissive, emissive: new Color("#ffffff"), emissiveIntensity: intensity, roughness: 0.32, metalness: 0.08, alphaTest: 0.5 });
   });
-}
-
-function feltFaceMat(res: ResourceCache, v: FeltVariant, state: AgentState): MeshStandardMaterial {
-  return res.material(`felt-face:${v.id}:${state}`, () => new MeshStandardMaterial({ map: feltFaceTexture(res, v, state), roughness: 1, metalness: 0, alphaTest: 0.5 }));
-}
-
-function patchMat(res: ResourceCache, color: string, shape: "rect" | "oval", dim: boolean): MeshStandardMaterial {
-  return res.material(`patch:${color}:${shape}:${dim}`, () =>
-    new MeshStandardMaterial({ map: patchTexture(res, color, shape), color: dim ? tint("#ffffff", true) : new Color("#ffffff"), roughness: 1, metalness: 0, alphaTest: 0.5 }),
-  );
 }
 
 function hitMat(res: ResourceCache): MeshBasicMaterial {
@@ -262,79 +236,6 @@ function buildSoft(v: AgentView, res: ResourceCache, opts: BuildOpts, sk: Skelet
   return { torso, top: 0.8 + 0.27 + top };
 }
 
-const FELT_HAND: Record<FeltVariant["id"], string> = { f01: "#5F605C", f02: "#BC784F", f03: "#EBDCC0" };
-const FELT_LIMB: Record<FeltVariant["id"], string> = { f01: "#9A9886", f02: "#D7C4A3", f03: "#E6D8BE" };
-
-function buildFelt(v: AgentView, res: ResourceCache, opts: BuildOpts, sk: Skeleton): { torso: Object3D; top: number } {
-  const fv = v.felt;
-  if (!fv) throw new Error("variante feutrine manquante");
-  const dim = v.state === "sleeping";
-  const body = feltMat(res, fv.body, dim);
-  const limb = feltMat(res, FELT_LIMB[fv.id], dim);
-  const btn = buttonMat(res, dim);
-  const s = sphere(res);
-
-  // Jambes de feutrine, bouton au genou, bottines.
-  for (const [leg, side] of [[sk.legL, -1], [sk.legR, 1]] as const) {
-    mesh(cylinder(res, 0.055, 0.14), limb, opts, leg, 0, -0.07, 0);
-    mesh(cylinder(res, 0.026, 0.012), btn, opts, leg, side * 0.056, -0.06, 0).rotation.z = Math.PI / 2;
-    mesh(rbox(res, 0.15, 0.12, 0.2, 0.05), feltMat(res, fv.boot, dim), opts, leg, 0, -0.19, 0.03);
-  }
-
-  // Corps : boîte arrondie et poche cousue (F01, F02), sphère et ventre cousu (F03).
-  let torso: Mesh;
-  if (fv.id === "f03") {
-    torso = mesh(s, body, opts, sk.pose, 0, 0.49, 0);
-    torso.scale.set(0.25, 0.25, 0.21);
-    mesh(cap(res, 1.01, 1.5, 1.45, Math.PI / 2 + 0.08), patchMat(res, fv.patch, "oval", dim), opts, torso).castShadow = false;
-  } else {
-    torso = mesh(rbox(res, 0.44, 0.42, 0.32, 0.11), body, opts, sk.pose, 0, 0.5, 0);
-    mesh(panel(res, 0.2, 0.17, 0.04), patchMat(res, fv.patch, "rect", dim), opts, sk.pose, 0.02, 0.47, 0.162).castShadow = false;
-  }
-  mesh(cylinder(res, 0.06, 0.08), limb, opts, sk.pose, 0, 0.77, 0);
-
-  // Bras : bouton d'épaule, bras de feutrine, moufle.
-  for (const [arm, side] of [[sk.armL, -1], [sk.armR, 1]] as const) {
-    mesh(cylinder(res, 0.032, 0.014), btn, opts, arm, side * 0.03, 0, 0).rotation.z = Math.PI / 2;
-    mesh(capsule(res, 0.055, 0.1), limb, opts, arm, 0, -0.1, 0);
-    mesh(s, feltMat(res, FELT_HAND[fv.id], dim), opts, arm, 0, -0.23, 0.01).scale.set(0.062, 0.058, 0.066);
-  }
-
-  // Tête et visage brodé.
-  const headMesh = new Group();
-  headMesh.position.y = 0.27;
-  sk.head.add(headMesh);
-  const face = feltFaceMat(res, fv, v.state);
-  let halfW: number;
-  let top: number;
-  if (fv.id === "f01") {
-    mesh(rbox(res, 0.66, 0.56, 0.5, 0.12), body, opts, headMesh);
-    mesh(panel(res, 0.48, 0.38, 0.1), face, opts, headMesh, 0, -0.01, 0.253).castShadow = false;
-    halfW = 0.33;
-    top = 0.28;
-  } else {
-    const r = fv.id === "f02" ? 0.33 : 0.35;
-    const shellMesh = mesh(s, body, opts, headMesh);
-    shellMesh.scale.set(r, fv.id === "f02" ? r * 1.04 : r, r * 0.95);
-    mesh(cap(res, 1.01, fv.id === "f02" ? 1.5 : 1.6, 1.25, Math.PI / 2 + 0.12), face, opts, shellMesh).castShadow = false;
-    halfW = r;
-    top = fv.id === "f02" ? r * 1.04 : r;
-  }
-  const wingMat = feltMat(res, fv.wing, dim);
-  for (const side of [-1, 1]) {
-    mesh(cylinder(res, 0.05, 0.026), btn, opts, headMesh, side * (halfW + 0.006), 0, 0).rotation.z = Math.PI / 2;
-    const wing = mesh(winglet(res, 0.22, 0.04), wingMat, opts, headMesh, side * (halfW + 0.02), 0.06, -0.02);
-    wing.rotation.z = -side * 0.42;
-  }
-  return { torso, top: 0.8 + 0.27 + top };
-}
-
-/** Indicateur au-dessus de la tête (feutrine : erreur rouge, « ? » ; soft : « ? » non requis, l'écran l'affiche). */
-function indicatorFor(v: AgentView): "error" | "unknown" | null {
-  if (v.family === "felt") return v.state === "error" ? "error" : v.state === "unknown" ? "unknown" : null;
-  return null;
-}
-
 function hitBox(v: AgentView, res: ResourceCache, parent: Group): Mesh {
   // Zone de clic invisible (plus fiable que les petites pièces).
   const hitH = ROBOT_HEIGHT + SEAT_LIFT + 0.15;
@@ -347,24 +248,13 @@ function hitBox(v: AgentView, res: ResourceCache, parent: Group): Mesh {
 
 export function buildRobot(v: AgentView, key: string, res: ResourceCache, opts: BuildOpts): RobotRig {
   const sk = skeleton();
-  const { torso, top } = v.family === "felt" ? buildFelt(v, res, opts, sk) : buildSoft(v, res, opts, sk);
+  const { torso, top } = buildSoft(v, res, opts, sk);
 
   const hit = hitBox(v, res, sk.root);
 
-  let indicator: Sprite | null = null;
-  const ind = indicatorFor(v);
-  const indicatorY = top + 0.24;
-  if (ind) {
-    const mat = res.material(`indicator:${ind}`, () => new SpriteMaterial({ map: indicatorTexture(res, ind), transparent: true, depthWrite: false }));
-    indicator = new Sprite(mat);
-    indicator.scale.setScalar(0.3);
-    indicator.position.y = indicatorY;
-    sk.pose.add(indicator);
-  }
-
   let zSprite: Sprite | null = null;
   let zMaterial: SpriteMaterial | null = null;
-  if (v.state === "sleeping" && v.family === "soft") {
+  if (v.state === "sleeping") {
     // Matériau propre au robot : son opacité varie avec l'animation (libéré avec le robot).
     zMaterial = new SpriteMaterial({ map: indicatorTexture(res, "z"), transparent: true, depthWrite: false });
     zSprite = new Sprite(zMaterial);
@@ -377,7 +267,6 @@ export function buildRobot(v: AgentView, key: string, res: ResourceCache, opts: 
     id: v.id,
     key,
     state: v.state,
-    family: v.family,
     ...sk,
     torso,
     torsoScaleY: torso.scale.y,
@@ -385,8 +274,6 @@ export function buildRobot(v: AgentView, key: string, res: ResourceCache, opts: 
     headTiltX: 0,
     armBaseX: 0,
     armBaseZ: 0.2,
-    indicator,
-    indicatorY,
     zSprite,
     zMaterial,
     hit,
@@ -442,7 +329,6 @@ export function applyBasePose(r: RobotRig): void {
   r.head.rotation.x = r.headTiltX;
   r.armL.rotation.set(r.armBaseX, 0, -r.armBaseZ);
   r.armR.rotation.set(r.armBaseX, 0, r.armBaseZ);
-  if (r.indicator) r.indicator.scale.setScalar(0.3);
   if (r.zSprite && r.zMaterial) {
     r.zMaterial.opacity = 0.9;
     r.zSprite.position.y = r.topY + 0.08;
@@ -459,7 +345,6 @@ function animateOverlays(r: RobotRig, t: number): void {
     r.zSprite.scale.setScalar(0.16 + 0.14 * u);
     r.zMaterial.opacity = Math.min(1, (1 - u) * 1.6);
   }
-  if (r.indicator && r.state === "error") r.indicator.scale.setScalar(0.3 * (1 + 0.06 * Math.sin(t * 3 + p)));
 }
 
 export function animateRig(r: RobotRig, t: number, now: number): void {
@@ -510,7 +395,6 @@ export function animateRig(r: RobotRig, t: number, now: number): void {
     }
     case "error": {
       r.head.rotation.z = 0.03 * Math.sin(t * 0.9 + p);
-      if (r.indicator) r.indicator.scale.setScalar(0.3 * (1 + 0.06 * Math.sin(t * 3 + p)));
       break;
     }
     case "unknown":

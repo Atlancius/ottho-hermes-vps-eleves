@@ -4,7 +4,7 @@
 //
 // Paramètres de démo (mémorisés pour l'onglet, comme ?mockslow) :
 // - ?mockcells=N (1 à 8, 3 par défaut ; ?mockcells=0 efface) : nombre de cellules ;
-// - ?mockfeatures=a,b,c (files,storage,paperclip,notify par défaut ; « none » = tout coupé ;
+// - ?mockfeatures=a,b,c (files,storage,notify par défaut ; « none » = tout coupé ;
 //   ?mockfeatures= efface) : fonctions activées.
 
 import type { ActivityItem, ActivityLink } from "./activity";
@@ -13,7 +13,7 @@ import { isRobotModel, type RobotModel } from "./appearance";
 import { demoSlowMs, type Method } from "./api";
 import { FEATURES, type Capabilities, type Feature } from "./capabilities";
 import { CELL_PALETTE, type CellInfo } from "./cells";
-import { initL6, pcAgents, pcIssues, pcRuns, PC_IDS, routeL6 } from "./mockL6";
+import { initL6, routeL6 } from "./mockL6";
 import { noteServerDateHeader } from "./clock";
 import { mockNow } from "./mockClock";
 import { routeL7, type OrgHooks } from "./mockL7";
@@ -42,9 +42,9 @@ const cellCount = Math.max(1, Math.min(8, Math.trunc(Number(demoParam("mockcells
 const CELLS: CellInfo[] = CELL_IDS.slice(0, cellCount).map((id, i) => ({ id, label: id.toUpperCase(), color: CELL_PALETTE[i], container: `hermes-${id}` }));
 
 /** Fonctions livrées dans cette édition : les autres restent toujours coupées. */
-const AVAILABLE: readonly Feature[] = ["paperclip", "files", "storage", "notify"];
+const AVAILABLE: readonly Feature[] = ["files", "storage", "notify"];
 const FEATURE_SET: ReadonlySet<Feature> = (() => {
-  const raw = (demoParam("mockfeatures", "cockpit-mockfeatures") ?? "files,storage,paperclip,notify").toLowerCase();
+  const raw = (demoParam("mockfeatures", "cockpit-mockfeatures") ?? "files,storage,notify").toLowerCase();
   if (raw.trim() === "none") return new Set<Feature>();
   return new Set(raw.split(",").map((s) => s.trim()).filter((s): s is Feature => (AVAILABLE as readonly string[]).includes(s)));
 })();
@@ -100,10 +100,6 @@ function buildOrg(): { agents: OrgAgent[]; teams: Team[] } {
     agents.push(hermes("carnet", "perso", "perso", "Carnet", null, { bot: true }));
     agents.push(hermes("lectures", "perso", "perso", "Lectures", null));
   }
-  if (on("paperclip")) {
-    agents.push({ id: "prospection", kind: "paperclip", paperclip_id: PC_IDS.prospection, role: "cadre", name: "Prospection", status: "active", reports_to: MAITRE, bot: false, chat: true });
-    agents.push({ id: "analyste", kind: "paperclip", paperclip_id: PC_IDS.analyste, role: "paperclip", name: "Analyste", status: "active", reports_to: MAITRE, bot: false, chat: false });
-  }
   for (const c of CELLS) agents.push(hermes(`${c.id}-default`, c.id, "systeme", `${c.label} (racine)`, null, { profile: "default" }));
   return { agents, teams };
 }
@@ -128,8 +124,6 @@ const LIVE: Record<string, AgentState> = {
   archiviste: "sleeping",
   carnet: "idle",
   lectures: "idle",
-  prospection: "working",
-  analyste: "idle",
 };
 const liveState = (id: string): AgentState => LIVE[id] ?? "idle";
 
@@ -141,7 +135,7 @@ function withLive(a: OrgAgent, i: number): Agent {
     live: {
       state,
       lastActivityAt: state === "unknown" ? null : t - (i * 7 + 2) * MIN,
-      source: a.kind === "paperclip" ? "paperclip-api" : `state.db (${a.cell})`,
+      source: `state.db (${a.cell})`,
       asOf: t - 20_000,
     },
   };
@@ -194,7 +188,6 @@ export function demoActivityFeed(): { items: Array<Omit<ActivityItem, "ts">>; li
     { actor: "comptabilite", target: null, kind: "check", text: "rapproche les factures de la semaine : rien d'anormal" },
     { actor: "veille", target: null, kind: "error", text: "échec de l'appel au modèle (quota dépassé)" },
     { actor: "studio-graphique", target: "illustrateur", kind: "delegation", text: "commande l'illustration de couverture" },
-    { actor: "prospection", target: null, kind: "run", text: "termine le run « relances contacts » en 4 min" },
     { actor: "carnet", target: null, kind: "message", text: "range 3 notes dans le carnet du jour" },
     { actor: "redaction", target: "relecteur", kind: "delegation", text: "envoie la révision 2 en relecture" },
   ];
@@ -222,7 +215,6 @@ const containers: Container[] = [
     memLimitMb: i === 1 ? 3072 : 2048,
     actions: ["stop", "restart"],
   })),
-  ...(on("paperclip") ? [{ name: "paperclip", status: "running", health: "healthy", image: "paperclip:2026.10", cpuPct: 4.5, memMb: 820, memLimitMb: 2048, actions: ["stop", "restart"] } satisfies Container] : []),
   { name: "traefik", status: "running", health: null, image: "traefik:v3.2", cpuPct: 0.3, memMb: 64, memLimitMb: null, actions: ["restart"] },
   { name: "cockpit-gateway", status: "running", health: "healthy", image: "cockpit-gateway:0.7.0", cpuPct: 0.9, memMb: 96, memLimitMb: 512, actions: [] },
 ];
@@ -287,11 +279,11 @@ function anomalies(t: number): Anomaly[] {
   const out: Anomaly[] = [];
   for (const a of ORG_AGENTS) {
     if (liveState(a.id) !== "error") continue;
-    out.push({ id: `agent:${a.id}:error`, severity: "error", title: `Agent ${a.name}`, detail: "3 échecs d'appel au modèle (quota dépassé).", source: a.kind === "paperclip" ? "paperclip-api" : `state.db (${a.cell})`, link: `/agents/${a.id}`, ts: t - 12 * MIN });
+    out.push({ id: `agent:${a.id}:error`, severity: "error", title: `Agent ${a.name}`, detail: "3 échecs d'appel au modèle (quota dépassé).", source: `state.db (${a.cell})`, link: `/agents/${a.id}`, ts: t - 12 * MIN });
   }
   for (const c of containers) {
     const down = !(c.status === "running" || c.status.startsWith("up"));
-    if (c.health === "unhealthy" || (down && (c.name.startsWith("hermes-") || c.name === "traefik" || c.name === "cockpit-gateway" || c.name === "paperclip"))) {
+    if (c.health === "unhealthy" || (down && (c.name.startsWith("hermes-") || c.name === "traefik" || c.name === "cockpit-gateway"))) {
       out.push({ id: `ctr:${c.name}`, severity: "error", title: `Conteneur ${c.name}`, detail: c.health === "unhealthy" ? "Contrôle de santé en échec depuis 9 min." : `${c.status}`, source: "docker ps", link: "/serveur", ts: t - 9 * MIN });
     }
   }
@@ -317,7 +309,6 @@ function overview(): Overview {
       if (broken.length) return { ...base, status: "warn" as const, summary: `${broken.map((a) => a.name).join(", ")} en erreur, les autres travaillent.`, dashboard: { ok: true, latencyMs: 61 } };
       return { ...base, status: "ok" as const, summary: `Gateway active, ${(i % 3) + 1} session(s) active(s).`, dashboard: { ok: true, latencyMs: 38 + i * 6 } };
     }),
-    paperclip: on("paperclip") ? { status: pcAgents.some((a) => /error|failed/i.test(a.status)) ? "warn" : "ok", summary: `${pcAgents.length} agent(s) Paperclip.`, asOf: t - 60_000 } : null,
     anomalies: list,
     nextStep: !first
       ? null
@@ -346,7 +337,6 @@ function pages(): SearchResult[] {
     { type: "page", title: "Agents", subtitle: "Organigramme", link: "/agents" },
     { type: "page", title: "Salons", subtitle: "Conversations", link: "/salons" },
     { type: "page", title: "QG", subtitle: "Les agents en 3D", link: "/qg" },
-    ...(on("paperclip") ? [{ type: "page" as const, title: "Paperclip", subtitle: "Tâches, approbations, budget", link: "/paperclip" }] : []),
     ...(on("files") ? [{ type: "page" as const, title: "Mémoire", subtitle: "Mémoires des agents", link: "/memoire" }] : []),
     { type: "page", title: "Serveur", subtitle: "Hôte, conteneurs, services", link: "/serveur" },
     ...(on("files") || on("storage") ? [{ type: "page" as const, title: "Fichiers", subtitle: "Explorateur, corbeille, stockage", link: "/fichiers" }] : []),
@@ -360,7 +350,7 @@ function search(q: string): SearchResult[] {
   const res: SearchResult[] = [];
   for (const a of ORG_AGENTS) {
     if (a.name.toLowerCase().includes(s) || a.id.includes(s)) {
-      res.push({ type: "agent", title: a.name, subtitle: `${a.kind === "paperclip" ? "Paperclip" : (a.cell ?? "").toUpperCase()} · ${a.id}`, link: `/agents/${a.id}` });
+      res.push({ type: "agent", title: a.name, subtitle: `${(a.cell ?? "").toUpperCase()} · ${a.id}`, link: `/agents/${a.id}` });
     }
   }
   for (const c of containers) if (c.name.includes(s)) res.push({ type: "container", title: c.name, subtitle: `Conteneur · ${c.status}`, link: "/serveur" });
@@ -429,8 +419,8 @@ function route(method: Method, path: string, body: unknown): R {
       const d: AgentDetail = {
         ...a,
         details: {
-          soulPreview: a.kind === "paperclip" ? null : `# ${a.name}\n\nTu es ${a.name}, ${a.role === "maitre" ? "le maître de ce système Hermes" : "un agent de ce système Hermes"}.\nTu réponds en français, de façon directe et vérifiable.\nTu n'envoies rien à l'extérieur sans validation.`,
-          model: a.kind === "paperclip" ? null : a.role === "maitre" ? "claude-opus-5" : "claude-sonnet-5",
+          soulPreview: `# ${a.name}\n\nTu es ${a.name}, ${a.role === "maitre" ? "le maître de ce système Hermes" : "un agent de ce système Hermes"}.\nTu réponds en français, de façon directe et vérifiable.\nTu n'envoies rien à l'extérieur sans validation.`,
+          model: a.role === "maitre" ? "claude-opus-5" : "claude-sonnet-5",
           sessions: sessionsFor(a.id),
           nativeBase: a.cell ? `/c/${a.cell}` : "/p",
         },
@@ -441,7 +431,6 @@ function route(method: Method, path: string, body: unknown): R {
     if (m) {
       const a = ORG_AGENTS.find((x) => x.id === decodeURIComponent(m![1]));
       if (!a) return err(404, "not_found", "Agent introuvable.");
-      if (a.kind === "paperclip") return err(501, "not_implemented", "Sessions Paperclip : pas encore disponibles.");
       return ok(sessionsFor(a.id));
     }
     m = p.match(/^\/api\/agents\/([^/]+)\/sessions\/([^/]+)\/messages$/);
@@ -460,9 +449,6 @@ function route(method: Method, path: string, body: unknown): R {
     if (p === "/api/alerts") return ok(anomalies(now()).map((a): Alert => ({ ...a, kind: "anomaly", read: readAlerts.has(a.id) })));
     if (p === "/api/audit") return ok(audit.slice(0, Number(url.searchParams.get("limit") ?? 200)));
     if (p === "/api/search") return ok(search(url.searchParams.get("q") ?? ""));
-    if (p === "/api/paperclip/overview") {
-      return ok({ agents: pcAgents, issues: pcIssues, runs: pcRuns, costs: { spendCents: 1840, budgetCents: 6000, monthUtc: new Date(now()).toISOString().slice(0, 7) }, asOf: now() - 60_000, publicUrl: "https://paperclip.exemple.test" });
-    }
     return err(404, "not_found", "Introuvable.");
   }
 
@@ -506,7 +492,7 @@ function route(method: Method, path: string, body: unknown): R {
       c.actions = ["start"];
     } else {
       c.status = "running";
-      c.health = c.name.startsWith("hermes-") || c.name === "paperclip" ? "healthy" : null;
+      c.health = c.name.startsWith("hermes-") ? "healthy" : null;
       c.cpuPct = 1.5;
       c.memMb = 300;
       c.actions = c.name === "traefik" ? ["restart"] : ["stop", "restart"];

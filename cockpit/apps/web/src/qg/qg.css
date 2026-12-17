@@ -160,11 +160,6 @@
   gap: 6px;
 }
 
-.qg-felt {
-  display: inline-flex;
-  gap: 2px;
-}
-
 .qg-legend-hint {
   color: var(--text-2);
 }

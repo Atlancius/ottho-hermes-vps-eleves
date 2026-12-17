@@ -9,7 +9,6 @@ export type CellInfo = { id: string; label: string; color: string; container: st
 
 /** Palette par défaut (même ordre que le serveur) : utilisée si une couleur manque. */
 export const CELL_PALETTE = ["#F2E5CF", "#E98569", "#80C9C5", "#7C8AA0", "#B8A1E3", "#9CCB86", "#E3C16F", "#E58FB5"] as const;
-export const PAPERCLIP_COLOR = "#858D72";
 const FALLBACK_COLOR = "#7C8F94";
 
 let cells: CellInfo[] = [];

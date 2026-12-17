@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Test de bout en bout du kit dans une distribution Linux jetable (voir README.md). À lancer en root.
 #   OH_E2E_PLAN    plan à dérouler : nom d'un fichier de tests/fixtures ou chemin (défaut : plan-wsl.json)
-#   OH_E2E_RESET=1 remet d'abord la distribution à zéro (cellules, Paperclip, cockpit, Traefik de test arrêtés ;
+#   OH_E2E_RESET=1 remet d'abord la distribution à zéro (cellules, cockpit, Traefik de test arrêtés ;
 #                  leurs dossiers déplacés dans /root/ottho-e2e-corbeille, rien n'est supprimé)
 set -uo pipefail
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -24,11 +24,11 @@ echo "== Plan : $PLAN (provider $(plan_field provider), image $(plan_field herme
 if [ "${OH_E2E_RESET:-0}" = 1 ]; then
   bin="/root/ottho-e2e-corbeille/$(date +%s)"
   mkdir -p "$bin"
-  for d in /docker/cells/*/ /docker/paperclip /docker/cockpit /docker/traefik /docker/traefik-e2e; do
+  for d in /docker/cells/*/ /docker/cockpit /docker/traefik /docker/traefik-e2e; do
     [ -f "$d/docker-compose.yml" ] && (cd "$d" && docker compose down --remove-orphans >/dev/null 2>&1)
   done
   systemctl disable --now cockpit-hostd >/dev/null 2>&1 || true
-  for p in /docker/cells /docker/paperclip /docker/cockpit /docker/traefik /docker/traefik-e2e /opt/ottho-hermes/state /opt/ottho-hermes/plan.json; do
+  for p in /docker/cells /docker/cockpit /docker/traefik /docker/traefik-e2e /opt/ottho-hermes/state /opt/ottho-hermes/plan.json; do
     [ -e "$p" ] && mv "$p" "$bin/"
   done
   echo "== Distribution remise à zéro (anciens dossiers : $bin)"
@@ -86,14 +86,6 @@ chmod 600 /root/.ssh/authorized_keys
 ottho-hermes security --restart-traefik --ssh-keys-ok || exit 1
 ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -i /root/.ssh/e2e_ed25519 root@127.0.0.1 true \
   && echo "SSH par clé : OK après durcissement" || { echo "SSH par clé : ÉCHEC" >&2; exit 1; }
-
-if [ "$(plan_field paperclip.enabled)" = true ]; then
-  # Paperclip : compte administrateur de test saisi par un pseudo-terminal (comme une personne).
-  pw="E2e-$(date +%s)-Paperclip"
-  printf 'Admin E2E\ne2e@example.com\n%s\n%s\n' "$pw" "$pw" | script -qec "ottho-hermes secret paperclip" /dev/null >/dev/null
-  unset pw
-  ottho-hermes paperclip || exit 1
-fi
 
 if [ "$(plan_field cockpit.enabled)" = true ]; then
   ottho-hermes cockpit || exit 1

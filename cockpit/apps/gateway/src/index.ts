@@ -11,7 +11,6 @@ import { capabilities, enabled, featureOfPath, refreshFeatures } from "./feature
 import { hostd, hostdCached, invalidate } from "./hostd";
 import { notify } from "./notify";
 import { orgCheckDue, orgCheckTimeZone } from "./orgcheck";
-import { paperclipAgents, paperclipGet, paperclipSend } from "./paperclip";
 import { CELL_PREFIX, EMBED_CSS, proxyHttp, tryUpgrade, wsHandlers, type WsData } from "./proxy";
 import { CHAT_WS, chatWsHandlers, newChatState, type ChatWsData } from "./chat";
 import { registerL6Routes } from "./routes-l6";
@@ -145,7 +144,7 @@ app.get("/api/audit", (c) => {
 });
 
 const PAGES: ReadonlyArray<readonly [string, string, (() => boolean)?]> = [["Accueil", "/"], ["Demander", "/demander"], ["Agents", "/agents"], ["Salons", "/salons"], ["QG", "/qg"],
-  ["Paperclip", "/paperclip", () => enabled("paperclip")], ["Mémoire", "/memoire", () => enabled("files")], ["Serveur", "/serveur"],
+  ["Mémoire", "/memoire", () => enabled("files")], ["Serveur", "/serveur"],
   ["Fichiers", "/fichiers", () => enabled("files") || enabled("storage")], ["Journal", "/journal"]];
 app.get("/api/search", async (c) => {
   const q = (c.req.query("q") ?? "").trim().toLowerCase();
@@ -155,21 +154,12 @@ app.get("/api/search", async (c) => {
   const o = await orgWithLive();
   for (const a of o?.agents ?? []) {
     if (`${a.name} ${a.id} ${a.profile ?? ""} ${a.cell ?? ""}`.toLowerCase().includes(q)) {
-      out.push({ type: "agent", title: a.name, subtitle: `${a.cell?.toUpperCase() ?? "Paperclip"} · ${a.role}`, link: `/agents/${a.id}` });
+      out.push({ type: "agent", title: a.name, subtitle: `${a.cell?.toUpperCase() ?? "Hors cellule"} · ${a.role}`, link: `/agents/${a.id}` });
     }
   }
   const ctr = await hostdCached<Array<{ name: string; status: string }>>("containers", 10_000);
   if (ctr.ok) for (const k of ctr.data) if (k.name.toLowerCase().includes(q)) out.push({ type: "container", title: k.name, subtitle: k.status, link: "/serveur" });
   return c.json(out.slice(0, 30));
-});
-
-// ---------- Paperclip (fonction `paperclip`) ----------
-app.get("/api/paperclip/overview", async (c) => {
-  const co = env.COCKPIT_PAPERCLIP_COMPANY;
-  const [agents, issues, runs, costs] = await Promise.all([
-    paperclipAgents(), paperclipGet(`/api/companies/${co}/issues`), paperclipGet(`/api/companies/${co}/heartbeat-runs`), paperclipGet(`/api/companies/${co}/costs/summary`)]);
-  const publicUrl = /^[a-z0-9.-]+(:\d+)?$/i.test(env.COCKPIT_PAPERCLIP_HOST) ? `https://${env.COCKPIT_PAPERCLIP_HOST}` : null;
-  return c.json({ agents: agents ?? [], issues: issues ?? [], runs: runs ?? [], costs: costs ?? null, asOf: Date.now(), publicUrl });
 });
 
 registerL6Routes(app, findAgent);
@@ -183,58 +173,6 @@ app.post("/api/native/ticket", async (c) => {
   if (!nativeEnabled()) return c.json({ url: b.data.next });
   const s = c.get("session" as never) as SessionInfo;
   return c.json({ url: issueTicket(s.idHash, s.username, b.data.next) + "&next=" + encodeURIComponent(b.data.next) });
-});
-
-// ---------- Paperclip : pilotage ----------
-const PcId = z.string().regex(/^[0-9a-f-]{36}$/);
-const pcReply = (c: import("hono").Context, r: { ok: boolean; status: number; data: unknown }, what: string) => {
-  audit(actorOf(c), "paperclip", what, r.ok ? "ok" : String(r.status), clientIp(c));
-  return r.ok ? c.json((r.data ?? { ok: true }) as object) : c.json({ error: "paperclip", message: `Paperclip a refusé (${r.status}).` }, r.status === 501 ? 501 : 502);
-};
-app.get("/api/paperclip/issues/:id", async (c) => {
-  const id = PcId.safeParse(c.req.param("id")); if (!id.success) return c.json({ error: "invalid" }, 400);
-  const [issue, comments, approvals] = await Promise.all([paperclipGet(`/api/issues/${id.data}`), paperclipGet(`/api/issues/${id.data}/comments`), paperclipGet(`/api/issues/${id.data}/approvals`)]);
-  return issue ? c.json({ issue, comments: comments ?? [], approvals: approvals ?? [] }) : c.json({ error: "not_found", message: "Tâche introuvable." }, 404);
-});
-app.get("/api/paperclip/approvals", async (c) => c.json((await paperclipGet(`/api/companies/${env.COCKPIT_PAPERCLIP_COMPANY}/approvals`)) ?? []));
-app.get("/api/paperclip/routines", async (c) => c.json((await paperclipGet(`/api/companies/${env.COCKPIT_PAPERCLIP_COMPANY}/routines`)) ?? []));
-app.get("/api/paperclip/runs/:id/log", async (c) => {
-  const id = PcId.safeParse(c.req.param("id")); if (!id.success) return c.json({ error: "invalid" }, 400);
-  return c.json((await paperclipGet(`/api/heartbeat-runs/${id.data}/log`)) ?? { error: "not_found" });
-});
-const NewIssue = z.object({ title: z.string().min(3).max(200), description: z.string().max(20000).optional(), assigneeAgentId: PcId.optional(), priority: z.enum(["low", "medium", "high", "urgent"]).optional() });
-app.post("/api/paperclip/issues", async (c) => {
-  const b = NewIssue.safeParse(await c.req.json().catch(() => null)); if (!b.success) return c.json({ error: "invalid", message: "Titre requis (3–200 car.)." }, 400);
-  return pcReply(c, await paperclipSend("POST", `/api/companies/${env.COCKPIT_PAPERCLIP_COMPANY}/issues`, b.data), `create_issue ${b.data.title.slice(0, 60)}`);
-});
-const IssuePatch = z.object({ status: z.string().max(40).optional(), priority: z.string().max(20).optional(), assigneeAgentId: PcId.nullable().optional(), title: z.string().max(200).optional() });
-app.patch("/api/paperclip/issues/:id", async (c) => {
-  const id = PcId.safeParse(c.req.param("id")); const b = IssuePatch.safeParse(await c.req.json().catch(() => null));
-  if (!id.success || !b.success) return c.json({ error: "invalid" }, 400);
-  return pcReply(c, await paperclipSend("PATCH", `/api/issues/${id.data}`, b.data), `patch_issue ${id.data}`);
-});
-app.post("/api/paperclip/issues/:id/comments", async (c) => {
-  const id = PcId.safeParse(c.req.param("id")); const b = z.object({ body: z.string().min(1).max(20000) }).safeParse(await c.req.json().catch(() => null));
-  if (!id.success || !b.success) return c.json({ error: "invalid" }, 400);
-  return pcReply(c, await paperclipSend("POST", `/api/issues/${id.data}/comments`, { body: b.data.body }), `comment ${id.data}`);
-});
-app.post("/api/paperclip/approvals/:id/:decision", async (c) => {
-  const gate = requireFreshTotp(c); if (gate) return gate;
-  const id = PcId.safeParse(c.req.param("id")); const decision = c.req.param("decision");
-  if (!id.success || !["approve", "reject", "request-revision"].includes(decision)) return c.json({ error: "invalid" }, 400);
-  const b = z.object({ decisionNote: z.string().max(2000).optional() }).safeParse(await c.req.json().catch(() => ({})));
-  return pcReply(c, await paperclipSend("POST", `/api/approvals/${id.data}/${decision}`, b.success ? b.data : {}), `approval ${decision} ${id.data}`);
-});
-app.post("/api/paperclip/agents/:id/:action", async (c) => {
-  const id = PcId.safeParse(c.req.param("id")); const action = c.req.param("action");
-  if (!id.success || !["pause", "resume", "wakeup", "clear-error"].includes(action)) return c.json({ error: "invalid" }, 400);
-  if (action === "pause") { const gate = requireFreshTotp(c); if (gate) return gate; }
-  const body = action === "wakeup" ? { source: "on_demand", reason: "Réveil depuis le cockpit", forceFreshSession: false } : {};
-  return pcReply(c, await paperclipSend("POST", `/api/agents/${id.data}/${action}`, body), `agent ${action} ${id.data}`);
-});
-app.post("/api/paperclip/routines/:id/run", async (c) => {
-  const id = PcId.safeParse(c.req.param("id")); if (!id.success) return c.json({ error: "invalid" }, 400);
-  return pcReply(c, await paperclipSend("POST", `/api/routines/${id.data}/run`, {}), `routine_run ${id.data}`);
 });
 
 app.all("/api/*", (c) => c.json({ error: "not_implemented", message: "Pas encore disponible." }, 501));

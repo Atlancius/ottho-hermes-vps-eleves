@@ -1,6 +1,6 @@
 import type { Feature } from "./capabilities";
 
-export type NavIcon = "home" | "wing" | "users" | "chat" | "building" | "clip" | "memory" | "server" | "folder" | "list";
+export type NavIcon = "home" | "wing" | "users" | "chat" | "building" | "memory" | "server" | "folder" | "list";
 /** Compteur affiché à droite de l'entrée (calculé depuis /api/overview). */
 export type NavBadge = "anomalies" | "agentsError";
 /** `feature` : entrée visible seulement si l'une de ces fonctions est activée (GET /api/capabilities). */
@@ -21,7 +21,6 @@ export const NAV: NavGroup[] = [
       { to: "/agents", key: "a", label: "Agents", hint: "Organigramme et fiches", icon: "users", badge: "agentsError" },
       { to: "/salons", key: "s", label: "Salons", hint: "Conversations avec les agents", icon: "chat" },
       { to: "/qg", key: "q", label: "QG", hint: "Quartier général", icon: "building" },
-      { to: "/paperclip", key: "c", label: "Paperclip", hint: "Agents, tickets, coûts", icon: "clip", feature: ["paperclip"] },
     ],
   },
   {

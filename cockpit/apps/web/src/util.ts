@@ -91,7 +91,6 @@ export const ROLE_LABEL: Record<AgentRole, string> = {
   equipe: "Équipe",
   perso: "Perso",
   systeme: "Système",
-  paperclip: "Paperclip",
 };
 
 const ORIGINS: Record<string, string> = {
@@ -105,7 +104,6 @@ const ORIGINS: Record<string, string> = {
   cron: "Tâche planifiée",
   api: "API",
   kanban: "Kanban",
-  paperclip: "Paperclip",
 };
 
 export function originLabel(src: string | null | undefined): string {

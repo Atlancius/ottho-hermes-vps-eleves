@@ -1,13 +1,12 @@
 // Univers de la connexion : le QG vu de loin.
 // Un soleil de laiton (Hermès) et des planètes en orbite avec les bustes du kit manga.
 // Avant connexion, le registre des cellules est vide : trois planètes anonymes aux couleurs de la palette.
-// Si les cellules sont connues, une orbite par cellule (8 au plus, dans l'ordre du registre), plus Paperclip
-// en lune quand la fonction est active ; rayons et tailles ramenés dans le cadre existant.
+// Si les cellules sont connues, une orbite par cellule (8 au plus, dans l'ordre du registre) ; rayons et tailles
+// ramenés dans le cadre existant.
 // Purement décoratif (aria-hidden) ; figé si l'utilisateur réduit les animations.
 
 import type { CSSProperties } from "react";
-import { useCapabilities } from "../capabilities";
-import { CELL_PALETTE, PAPERCLIP_COLOR, useCells, type CellInfo } from "../cells";
+import { CELL_PALETTE, useCells, type CellInfo } from "../cells";
 import { useMediaQuery } from "../hooks";
 import { seeded } from "../util";
 
@@ -19,11 +18,10 @@ const MAX_CELLS = 8;
 const R_MIN = 150;
 const R_MAX = 430;
 
-function planets(cells: CellInfo[], paperclip: boolean): Planet[] {
+function planets(cells: CellInfo[]): Planet[] {
   const bodies: Array<{ id: string; label: string; color: string }> = cells.length
     ? cells.slice(0, MAX_CELLS).map((c) => ({ id: `c-${c.id}`, label: c.label.toUpperCase(), color: c.color }))
     : CELL_PALETTE.slice(0, 3).map((color, i) => ({ id: `p${i}`, label: "", color }));
-  if (cells.length && paperclip) bodies.push({ id: "pc", label: "PAPERCLIP", color: PAPERCLIP_COLOR });
   const n = bodies.length;
   const step = n > 1 ? (R_MAX - R_MIN) / (n - 1) : 0;
   // Taille bornée par l'écart entre orbites (pas de planètes qui se recouvrent trop) ; les lointaines plus petites.
@@ -49,8 +47,7 @@ const STARS = Array.from({ length: 150 }, (_, i) => ({
 export function Orrery() {
   const still = useMediaQuery("(prefers-reduced-motion: reduce)");
   const cells = useCells();
-  const { paperclip } = useCapabilities();
-  const list = planets(cells, paperclip);
+  const list = planets(cells);
   const narrow = useMediaQuery("(max-width: 980px)");
   const cx = 560;
   const cy = 500;

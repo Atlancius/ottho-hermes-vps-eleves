@@ -16,8 +16,8 @@ Pilote l'organisation, répartit le travail, vérifie, rend compte. Il a un bot 
 | Support client | Préparer des réponses aux questions fréquentes, repérer les problèmes récurrents | Rédacteur de réponses |
 | Admin et finances | Rappels d'échéances, tableaux de suivi, préparation de documents | Assistant administratif |
 | Projets | Découper un projet en tâches, suivre l'avancement, relancer | Planificateur |
-| Sécurité | Contrôler chaque jour l'état du serveur (lecture seule) et signaler les écarts | — |
-| Mises à jour | Suivre les nouvelles versions de Hermes et des images, proposer (jamais appliquer seul) | — |
+| Sécurité | Contrôler chaque jour l'état du serveur (lecture seule) et signaler les écarts | - |
+| Mises à jour | Suivre les nouvelles versions de Hermes et des images, proposer (jamais appliquer seul) | - |
 
 Un équipier n'a pas de bot : il reçoit le travail de son cadre par le Kanban et lui rend compte par la carte.
 
@@ -53,7 +53,6 @@ Règle : un équipier vit dans la cellule de son cadre (ils partagent le Kanban)
 |---|---|
 | Base d'une cellule (gateway + dashboard) | 600 à 900 Mo |
 | Par agent actif en même temps | + 150 à 300 Mo |
-| Paperclip | 1,2 à 1,6 Go |
 | Cockpit | 0,3 Go |
 
-Garde au moins 1 Go libre pour le système. Sur 4 Go : une cellule de 2 à 2,5 Go, pas de Paperclip. Sur 8 Go : deux cellules (1,5 + 2,5 Go) et Paperclip.
+Garde au moins 1 Go libre pour le système. Sur 4 Go : une cellule de 2 à 2,5 Go et le cockpit. Sur 8 Go : deux cellules (1,5 + 2,5 Go) et le cockpit.

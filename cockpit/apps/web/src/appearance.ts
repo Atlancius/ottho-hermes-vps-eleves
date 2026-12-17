@@ -35,11 +35,11 @@ export function isRobotModel(v: unknown): v is RobotModel {
   return typeof v === "string" && (ROBOT_MODEL_IDS as string[]).includes(v);
 }
 
-type AgentLike = { id: string; role?: string | null; kind?: string | null };
+type AgentLike = { id: string; role?: string | null };
 
 /** Règle par défaut (sans choix explicite) : Maître et cadres → M01, sous-agents → M03, tous les autres → M02. */
 export function defaultModelFor(a: Omit<AgentLike, "id">): RobotModel {
-  if (a.kind !== "paperclip" && (a.role === "maitre" || a.role === "cadre")) return "m01";
+  if (a.role === "maitre" || a.role === "cadre") return "m01";
   if (a.role === "sous-agent") return "m03";
   return "m02";
 }

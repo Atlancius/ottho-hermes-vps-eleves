@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import { mockActive } from "../api";
 import { Avatar, agentStateOf } from "../components/Avatar";
-import { cellColor, cellLabel, PAPERCLIP_COLOR, useCells } from "../cells";
+import { cellColor, cellLabel, useCells } from "../cells";
 import { useAppearance } from "../appearance";
 import { KitImg } from "../design/kit";
 import { IconChat, IconChevronLeft, IconExternal, IconPlus, IconSearch, IconTelegram } from "../components/icons";
@@ -29,7 +29,7 @@ export function SalonsPage() {
   const session = params.get("session");
   const [filter, setFilter] = useState("");
   const cells = useCells();
-  const groups = [...cells.map((c) => c.id), "paperclip"];
+  const groups = cells.map((c) => c.id);
   const now = useNow(30_000);
   // Une nouvelle conversation reçoit son identifiant stocké après création : l'URL le prend, mais la vue
   // de chat ne doit pas se recharger pour autant (même conversation). Chaque « Nouvelle » repart de zéro.
@@ -97,13 +97,13 @@ export function SalonsPage() {
         )}
         <div className="thread-scroll">
           {groups.map((g) => {
-            const list = shown.filter((a) => (g === "paperclip" ? a.kind === "paperclip" : a.kind !== "paperclip" && a.cell === g));
+            const list = shown.filter((a) => a.cell === g);
             if (!list.length) return null;
             return (
-              <div key={g} className="thread-group" style={{ "--cell": g === "paperclip" ? PAPERCLIP_COLOR : cellColor(g) } as CSSProperties}>
+              <div key={g} className="thread-group" style={{ "--cell": cellColor(g) } as CSSProperties}>
                 <div className="thread-group-head">
                   <span className="pill-swatch" aria-hidden="true" />
-                  {g === "paperclip" ? "Paperclip" : cellLabel(g)}
+                  {cellLabel(g)}
                 </div>
                 <ul className="thread-list">
                   {list.map((a) => {
@@ -193,7 +193,7 @@ function SessionsPane({ agent, session, now, bump, onBack, onPick }: { agent: Ag
       )}
       {unavailable ? (
         <div className="pane-empty">
-          <p>{agent.kind === "paperclip" ? "Les conversations avec les agents Paperclip se font dans Paperclip." : "Conversations pas encore disponibles."}</p>
+          <p>Conversations pas encore disponibles.</p>
         </div>
       ) : (
         error && (
@@ -267,10 +267,7 @@ function Conversation({ agent, session, ask, onStored, onBack }: { agent: Agent;
       </div>
       {!canChat ? (
         <div className="conv-empty">
-          <p className="muted">La conversation avec les agents Paperclip se fait dans Paperclip.</p>
-          <Link className="btn btn-ghost" to="/paperclip">
-            Voir Paperclip
-          </Link>
+          <p className="muted">Conversation indisponible : cet agent n'a ni cellule ni profil dans l'organisation.</p>
         </div>
       ) : mockActive ? (
         <Transcript agent={agent} session={session} />

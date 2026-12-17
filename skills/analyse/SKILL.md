@@ -1,9 +1,9 @@
 ---
 name: analyse
-description: Phase 1 du parcours Ottho Hermes VPS - choisit la cible (SSH depuis l'ordinateur ou directement sur le VPS, tout hébergeur), vérifie l'accès root ou sudo, installe le kit et analyse le serveur en lecture seule (ressources, réseau, hébergeur, Docker, Hermes, Traefik, Paperclip, pare-feu, SSH). Déclencheurs - analyser mon VPS, phase 1.
+description: Phase 1 du parcours Ottho Hermes VPS - choisit la cible (SSH depuis l'ordinateur ou directement sur le VPS, tout hébergeur), vérifie l'accès root ou sudo, installe le kit et analyse le serveur en lecture seule (ressources, réseau, hébergeur, Docker, Hermes, Traefik, pare-feu, SSH). Déclencheurs - analyser mon VPS, phase 1.
 ---
 
-# Phase 1 — Analyser l'environnement cible
+# Phase 1 : analyser l'environnement cible
 
 Règles : [regles.md](../../references/regles.md). État : `.ottho-hermes/state.json` ([etat.md](../../references/etat.md)). Cette phase ne modifie rien sur le serveur, sauf l'installation du kit dans `/opt/ottho-hermes` (avec l'accord de la personne).
 
@@ -17,7 +17,7 @@ En mode `local`, vérifie que tu es bien sur un serveur Linux (`uname -a`, `cat 
 
 ## 2. Connexion SSH (mode ssh)
 
-1. Demande l'alias SSH ou `utilisateur@adresse`. Aide-la à le retrouver : `cat ~/.ssh/config` (noms `Host` seulement) ; l'IP et l'utilisateur sont dans l'e-mail ou la console de son hébergeur (Hostinger : hPanel → VPS → Aperçu ; ailleurs souvent `root`, `ubuntu` ou `debian`).
+1. Demande l'alias SSH ou `utilisateur@adresse`. Aide-la à le retrouver : `cat ~/.ssh/config` (noms `Host` seulement) ; l'IP et l'utilisateur sont dans l'e-mail ou la console de son hébergeur (Hostinger : hPanel → VPS → Aperçu ; OVHcloud : e-mail de livraison, compte `ubuntu` ou `debian`, root désactivé ; ailleurs souvent `root`, `ubuntu` ou `debian`).
 2. Écris `target.host` dans l'état, puis : `bash .ottho-hermes/vps check`.
 3. `SSH_KO` : la connexion par clé ne marche pas. Guide-la, une commande à la fois, dans **son** terminal (elle seule tape le mot de passe du serveur) :
    - clé absente : `ssh-keygen -t ed25519 -C "ottho-hermes"` (Entrée partout ou phrase de passe) ;
@@ -45,13 +45,12 @@ Explique : le kit est copié dans `/opt/ottho-hermes` (appartient à root), il a
 
 | Point | Ce qu'il faut en dire |
 |---|---|
-| `system` | RAM totale/disponible, disque libre, CPU. Moins de 3,5 Go de RAM : une seule cellule, pas de Paperclip. Disque libre < 15 Go : alerte. |
+| `system` | RAM totale/disponible, disque libre, CPU. Moins de 3,5 Go de RAM : une seule cellule. Disque libre < 15 Go : alerte. |
 | `network` | `source_ip` (IP à mettre dans les DNS A si elle est publique ; `source_ip_private: true` = NAT, l'IP publique est dans la console de l'hébergeur), `ipv6_global` (un AAAA éventuel doit viser ce serveur). Voir [hebergeurs.md](../../references/hebergeurs.md). |
-| `hostinger.detected` | VPS Hostinger ou non (signaux forts seulement ; `weak_signals` n'est qu'un indice). Si oui, le kit **peut** utiliser les images du catalogue Docker Manager ([hostinger.md](../../references/hostinger.md)) et `hostinger.traefik_host` comme domaine de base. Sinon : parcours générique, identique en tout point. |
+| `hostinger.detected` | VPS Hostinger ou non (signaux forts seulement ; `weak_signals` n'est qu'un indice). Si oui, le kit **peut** utiliser les images du catalogue Docker Manager ([hostinger.md](../../references/hostinger.md)) et `hostinger.traefik_host` comme domaine de base. Sinon : parcours générique, identique en tout point. DNS inverse en `*.ovh.net`, `*.ovh.ca` ou `*.ovh.us` : VPS OVHcloud, applique la section OVHcloud de [hebergeurs.md](../../references/hebergeurs.md) (gamme Local Zone refusée, Edge Network Firewall, IPv6, Snapshot). |
 | `docker` | installé ? version ≥ 28 et Compose ≥ 2.33 ? Conteneurs en place et ports publiés. |
 | `hermes` | Hermes déjà présent ? (conteneur du catalogue, installation du cours, version, profils). Rien ne sera supprimé. |
 | `traefik` | présent ? mode réseau, résolveur ACME, journal d'accès. Détermine `traefik.mode` (`reuse` ou `install`). |
-| `paperclip` | présent ? |
 | `listening` | ports ouverts sur Internet (hors 22/80/443 = à expliquer). |
 | `firewall`, `ssh`, `updates` | état actuel : sera traité en phase 5. |
 | `kit` | installation précédente du kit (`plan_present`, `cells_dir`) : on reprend, on n'écrase pas. |
@@ -60,6 +59,6 @@ Signale tout ce qui bloque (OS, RAM, disque, Docker trop ancien sans accord de m
 
 ## 6. Enregistrer
 
-Dans `state.json` : `target`, `analysis` (résumé : `ram_mb`, `disk_free_gb`, `cpus`, `hostinger`, `traefik_host`, `source_ip`, `ipv6`, `traefik` {container, network_mode, certresolver, compose_dir}, `paperclip` existant, `hermes` existants, `docker_ok`), `done += ["analyse"]`, `phase = 2`.
+Dans `state.json` : `target`, `analysis` (résumé : `ram_mb`, `disk_free_gb`, `cpus`, `hostinger`, `traefik_host`, `source_ip`, `ipv6`, `traefik` {container, network_mode, certresolver, compose_dir}, `hermes` existants, `docker_ok`), `done += ["analyse"]`, `phase = 2`.
 
 Conseille maintenant un **instantané** du VPS (Hostinger : hPanel → VPS → Instantanés ; ailleurs : console de l'hébergeur, voir [hebergeurs.md](../../references/hebergeurs.md)) et repère l'**accès de secours** (console série ou VNC) : retour arrière complet si besoin.

@@ -48,20 +48,17 @@ export type Overview = {
     dashboard: { ok: boolean; latencyMs: number | null };
     agents: number;
   }>;
-  /** null quand la fonction `paperclip` est coupée. */
-  paperclip: { status: State; summary: string; asOf: number | null } | null;
   anomalies: Anomaly[];
   nextStep: { title: string; detail: string; link: string } | null;
 };
 
-export type AgentRole = "maitre" | "cadre" | "equipe" | "perso" | "systeme" | "paperclip";
+export type AgentRole = "maitre" | "cadre" | "equipe" | "perso" | "systeme";
 
 export type Agent = {
   id: string;
-  kind: "hermes" | "paperclip";
+  kind: "hermes";
   cell?: string;
   profile?: string;
-  paperclip_id?: string;
   role: AgentRole;
   name: string;
   status: "active" | "sleeping";
@@ -161,14 +158,6 @@ export type SearchResult = {
   title: string;
   subtitle: string;
   link: string;
-};
-
-export type PaperclipOverview = {
-  agents: unknown[];
-  issues: unknown[];
-  runs: unknown[];
-  costs: Record<string, unknown>;
-  asOf: Ts | null;
 };
 
 export type Message = {

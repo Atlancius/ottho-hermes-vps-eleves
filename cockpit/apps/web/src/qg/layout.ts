@@ -1,10 +1,9 @@
 // Disposition de l'agence (QG) : un open space par zone (une par cellule, 1 à 8), comme des départements,
-// reliés par un hall ; plus l'annexe « atelier » Paperclip et, s'il le faut, la zone « hors cellule ».
+// reliés par un hall ; plus, s'il le faut, la zone « hors cellule ».
 // - zone du Maître : son bureau (plus grand, sur tapis) au centre, les autres postes en arc derrière lui ;
 // - autre zone de bureaux : postes individuels en grille, et chaque équipe assise autour d'une table de réunion,
 //   son chef en bout de table ;
-// - coin salon (cellule d'agents personnels) : fauteuils, table basse, tapis ;
-// - atelier Paperclip : établis avec tabourets, étagères en bois au fond.
+// - coin salon (cellule d'agents personnels) : fauteuils, table basse, tapis.
 // Placement des zones : grille presque carrée (colonnes = ⌈√n⌉) ; la zone du Maître (sinon la première cellule)
 // occupe la case la plus centrale, les suivantes remplissent les cases voisines, de la plus proche à la plus
 // éloignée (droite, dessous, gauche, dessus, puis diagonales). Largeur de colonne et profondeur de rangée =
@@ -17,12 +16,12 @@ import type { Team } from "../types";
 import { OTHER_COLOR, OTHER_NAME, OTHER_ZONE } from "./constants";
 import type { AgentView } from "./model";
 
-export type ZoneStyle = "office" | "lounge" | "atelier";
-/** Zone demandée (cellule, atelier, hors cellule), dans l'ordre d'affichage voulu. */
+export type ZoneStyle = "office" | "lounge";
+/** Zone demandée (cellule, hors cellule), dans l'ordre d'affichage voulu. */
 export type ZoneSpec = { id: string; label: string; color: string; style: ZoneStyle };
 
-export type Seat = "office" | "master" | "meeting" | "lounge" | "stool";
-export type Furniture = "desk" | "master-desk" | "bench" | "none";
+export type Seat = "office" | "master" | "meeting" | "lounge";
+export type Furniture = "desk" | "master-desk" | "none";
 
 export type Station = {
   agentId: string;
@@ -39,7 +38,6 @@ export type Prop =
   | { kind: "rug"; x: number; z: number; w: number; d: number; round: boolean; color: string }
   | { kind: "coffee-table"; x: number; z: number }
   | { kind: "plant"; x: number; z: number; size: number }
-  | { kind: "shelves"; x: number; z: number; w: number }
   | { kind: "reception"; x: number; z: number; w: number }
   | { kind: "logo"; x: number; z: number; r: number };
 
@@ -223,19 +221,6 @@ function layoutLounge(views: AgentView[], color: string): LocalZone {
   return cornerPlants(finalize(stations, props));
 }
 
-function layoutAtelier(views: AgentView[]): LocalZone {
-  const g = grid(
-    views.map((v) => v.id),
-    "stool",
-    "bench",
-    SPACING,
-  );
-  const z = finalize(g.stations, [], 5, 5.2);
-  // Étagères en bois contre le mur du fond.
-  const w = Math.min(2.6, z.w * 0.4);
-  return { ...z, props: [...z.props, { kind: "shelves", x: z.w / 2 - w / 2 - 0.45, z: -z.d / 2 + 0.32, w }] };
-}
-
 type Slot = { c: number; r: number };
 
 /**
@@ -284,7 +269,7 @@ export function computeLayout(views: AgentView[], teams: Team[], specs: ZoneSpec
   const ordered = list.length ? [list[ci], ...list.filter((_, i) => i !== ci)] : [];
   const local = ordered.map((spec) => {
     const members = views.filter((v) => zoneOf(v) === spec.id);
-    const lz = spec.style === "atelier" ? layoutAtelier(members) : spec.style === "lounge" ? layoutLounge(members, spec.color) : layoutOffice(members, teams);
+    const lz = spec.style === "lounge" ? layoutLounge(members, spec.color) : layoutOffice(members, teams);
     return { spec, lz };
   });
 

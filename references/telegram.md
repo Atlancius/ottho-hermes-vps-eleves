@@ -5,7 +5,7 @@ Un bot par agent qui parle à la personne (maître, cadres, agents perso). Les �
 ## Créer un bot
 
 1. Dans Telegram, ouvre **@BotFather** (badge bleu officiel), envoie `/newbot`.
-2. Nom affiché : par exemple « Maître — Camille ». Identifiant : doit finir par `bot` et être unique (ex. `camille_maitre_bot`).
+2. Nom affiché : par exemple « Maître de Camille ». Identifiant : doit finir par `bot` et être unique (ex. `camille_maitre_bot`).
 3. BotFather répond avec un **jeton** (`123456789:AA…`). C'est un mot de passe : **ne le colle jamais dans le chat de ton agent (Claude ou ChatGPT)**. Garde-le dans BotFather (`/mybots` → le bot → API Token) jusqu'à la saisie.
 4. Recommandé : `/setprivacy` → Enable (le bot ne lit pas tous les messages d'un groupe), `/setjoingroups` → Disable (personne ne peut l'ajouter à un groupe).
 

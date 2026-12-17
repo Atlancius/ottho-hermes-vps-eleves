@@ -215,6 +215,21 @@ done
 # ---------------------------------------------------------------- organisation
 step "Organisation"
 orgf="$OH_SHARED_DIR/org/organisation.yaml"
+# Installation 1.x : agents Paperclip ajoutés par le cockpit (option retirée en 2.0.0), retirés avec sauvegarde.
+if [ -f "$orgf" ] && grep -q paperclip "$orgf"; then
+  if ! python3 -c 'import yaml' 2>/dev/null; then
+    warn "organisation.yaml cite Paperclip et PyYAML est absent : sudo apt-get install python3-yaml, puis relance deploy."
+  else
+    strip_rc=0
+    stripped="$("${PLANPY[@]}" org-strip-paperclip "$orgf")" || strip_rc=$?
+    if [ "$strip_rc" -eq 0 ]; then
+      printf '%s' "$stripped" | write_file "$orgf" 644 root:root
+      ok "organisation.yaml : entrées Paperclip retirées (ancienne version sauvegardée)"
+    elif [ "$strip_rc" -ne 3 ]; then
+      warn "organisation.yaml : entrées Paperclip non retirées automatiquement (voir ci-dessus) ; --rewrite-org pour le régénérer depuis le plan."
+    fi
+  fi
+fi
 want_sha="$(printf '%s' "$ORG_YAML" | sha_of)"
 last_sha="$(json_get "$STATE/org.json" sha)"
 cur_sha="$( [ -f "$orgf" ] && sha_of <"$orgf" || echo none)"

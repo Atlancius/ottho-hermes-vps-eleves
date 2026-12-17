@@ -32,7 +32,6 @@ const FAMILY: Record<string, string> = {
   files: "Fichiers",
   trash: "Fichiers",
   cleanup: "Fichiers",
-  paperclip: "Paperclip",
 };
 
 const ACTION_LABEL: Record<string, string> = {

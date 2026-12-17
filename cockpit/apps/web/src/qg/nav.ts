@@ -22,9 +22,6 @@ function stationRects(s: Station): Array<[number, number, number, number]> {
     case "master-desk":
       out.push([-0.9, 0.2, 0.9, 1.05]);
       break;
-    case "bench":
-      out.push([-0.55, 0.26, 0.55, 0.78]);
-      break;
     default:
       break;
   }
@@ -131,9 +128,6 @@ export class NavGrid {
           break;
         case "plant":
           this.circle(p.x, p.z, 0.22 * p.size);
-          break;
-        case "shelves":
-          this.rect(p.x - p.w / 2, p.z - 0.18, p.x + p.w / 2, p.z + 0.18, 0, 0, 0);
           break;
         case "reception":
           this.rect(-p.w / 2 - 0.55, -0.4, p.w / 2 + 0.1, 0.4, p.x, p.z, FACING);

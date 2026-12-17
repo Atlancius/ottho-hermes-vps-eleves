@@ -3,7 +3,7 @@ name: organisation
 description: Phase 3 du parcours Ottho Hermes VPS - compose avec la personne une organisation d'agents Hermes Maître → cadres → équipe (missions, bots Telegram, modèles par rôle, placement dans les cellules) et écrit le plan d'installation validé. Déclencheurs - organiser mes agents, maître cadres équipe, phase 3.
 ---
 
-# Phase 3 — Organisation Maître → cadres → équipe
+# Phase 3 : organisation Maître → cadres → équipe
 
 Règles : [regles.md](../../references/regles.md). Lis `state.json` (`choices.cells`…). Catalogue : [catalogue-organisation.md](../../references/catalogue-organisation.md). Modèles : [modeles.md](../../references/modeles.md). Rien n'est modifié sur le serveur.
 
@@ -47,7 +47,7 @@ Agents personnels hors hiérarchie : rôle `perso`, cellule `perso` de préfére
 
 Écris `.ottho-hermes/plan.json` au format de [plan.md](../../references/plan.md), à partir de `choices` (phases 1-2) et de cette phase :
 - `owner_name`, `language`, `timezone` (fuseau de la personne, ex. `Europe/Paris`) ;
-- `paperclip.enabled: false` pour l'instant (décidé en phase 6) ; avec un domaine, `cockpit.enabled: true` avec `hostname` et `native_hostname` : sur Hostinger `cockpit-<4 caractères aléatoires>` et `natif-<mêmes 4 caractères>` ; ailleurs les sous-domaines choisis par la personne. Sans domaine (`traefik.mode: "none"`) : `cockpit.enabled: false`.
+- Avec un domaine, `cockpit.enabled: true` avec `hostname` et `native_hostname` : sur Hostinger `cockpit-<4 caractères aléatoires>` et `natif-<mêmes 4 caractères>` ; ailleurs les sous-domaines choisis par la personne. Sans domaine (`traefik.mode: "none"`) : `cockpit.enabled: false`.
 - **Aucun secret** dans le plan.
 
 Puis :

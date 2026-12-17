@@ -1,13 +1,13 @@
 ---
 name: depannage
-description: Diagnostic et correction des pannes du parcours Ottho Hermes VPS - SSH refusé, sudo, Docker, cellule malsaine, bot Telegram muet, modèle qui ne répond pas, certificat HTTPS, Traefik, fail2ban qui bannit, Paperclip, cockpit. Déclencheurs - ça ne marche pas, erreur, mon bot ne répond pas, dépannage.
+description: Diagnostic et correction des pannes du parcours Ottho Hermes VPS - SSH refusé, sudo, Docker, cellule malsaine, bot Telegram muet, modèle qui ne répond pas, certificat HTTPS, Traefik, fail2ban qui bannit, cockpit. Déclencheurs - ça ne marche pas, erreur, mon bot ne répond pas, dépannage.
 ---
 
 # Dépannage
 
 Règles : [regles.md](../../references/regles.md). Méthode : une seule cause à la fois. Preuve d'abord (journal, contrôle), correction minimale et réversible ensuite, puis nouveau contrôle. Jamais de redémarrage global à l'aveugle, jamais de suppression de données.
 
-Commandes : `bash .ottho-hermes/vps` (`vps.sh`). Journal du kit : `vps.sh raw sudo -n tail -n 80 /var/log/ottho-hermes/kit.log`. Suivi d'une étape longue : `vps.sh run logs <prepare|deploy|security|paperclip|cockpit>`.
+Commandes : `bash .ottho-hermes/vps` (`vps.sh`). Journal du kit : `vps.sh raw sudo -n tail -n 80 /var/log/ottho-hermes/kit.log`. Suivi d'une étape longue : `vps.sh run logs <prepare|deploy|security|cockpit>`.
 
 | Symptôme | Preuve à lire | Cause fréquente | Correction |
 |---|---|---|---|
@@ -28,10 +28,9 @@ Commandes : `bash .ottho-hermes/vps` (`vps.sh`). Journal du kit : `vps.sh raw su
 | Sites coupés après la sécurité | `vps.sh raw sudo -n docker ps` | Traefik relancé avec une erreur | restaurer le compose sauvegardé dans `/opt/ottho-hermes/backups/<date>/…` puis `docker compose up -d` dans son dossier |
 | Banni par fail2ban | elle ne peut plus se connecter depuis son IP | trop d'échecs de connexion | depuis la console de secours de l'hébergeur : `fail2ban-client set sshd unbanip <ip>` ; ajouter `--admin-ip` en phase 5 |
 | SSH bloqué après `--ssh-keys-ok` | `ssh -v <hôte> true` : clé refusée | clé non chargée côté ordinateur | console de secours de l'hébergeur : `rm /etc/ssh/sshd_config.d/10-ottho-hermes.conf && systemctl reload ssh` |
-| Paperclip `unhealthy` | `docker logs --tail 80 paperclip` | premier démarrage long, mémoire | attendre 4 min ; augmenter `paperclip.mem_limit_mb` |
 | Journal Hermes : « API server is network-accessible … terminal backend is 'local' » | `docker logs` d'une cellule reliée | avertissement normal des cellules reliées par `hermes peer` | rien à faire : port interne seulement, clé obligatoire, garde-fous actifs (risque accepté) |
 | Journal Hermes : « Plugin 'basic' tried to register dashboard-auth provider … ignoring it » | `docker logs` | message d'information du dashboard interne | rien à faire |
-| Cockpit : lien d'inscription expiré | — | lien valable 24 h, une seule fois | `vps.sh cmd cockpit-enroll` (elle le lance) |
+| Cockpit : lien d'inscription expiré | - | lien valable 24 h, une seule fois | `vps.sh cmd cockpit-enroll` (elle le lance) |
 | Cockpit vide (ni profils, ni SOUL, ni discussion) ; `verify` : « cellules injoignables par le cockpit … 401 » | `verify` | cellules passées à Hermes 1.0 avec un kit antérieur à 1.4.0 (jetons signés refusés, Webapp de l'image Hostinger) | mettre le kit à jour (`vps.sh upload`), `vps.sh run deploy` (ajoute le jeton de déploiement) puis `vps.sh run cockpit` |
 | Cellule Hostinger `unhealthy` après `deploy --update-images` ; journal : « Permission denied » sur `/opt/data/…` | `docker logs` de la cellule | kit antérieur à 1.4.0 : conteneur recréé avec l'uid de construction de l'image | kit 1.4.0 (`vps.sh upload`) puis `vps.sh run deploy` : l'entrée `ottho-uid-first` remet les fichiers au bon uid |
 | Modèle Hostinger AI Router « logged out » | `docker exec -u hermes hermes-<cellule> hermes -p <profil> auth status hostinger-router` | clé saisie sous `NEXOS_API_KEY` (lue seulement avant Hermes 1.0) | `vps.sh cmd secret model AI_ROUTER_API_KEY` |

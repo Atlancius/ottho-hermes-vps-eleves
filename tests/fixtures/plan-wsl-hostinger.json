@@ -99,11 +99,6 @@
       }
     }
   ],
-  "paperclip": {
-    "enabled": true,
-    "hostname": "paperclip-test",
-    "mem_limit_mb": 1600
-  },
   "cockpit": {
     "enabled": true,
     "hostname": "cockpit-test",

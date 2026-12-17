@@ -52,7 +52,6 @@ export function isLiveAnomaly(a: Alert): boolean {
 const SOURCE_LABEL: Record<string, string> = {
   hostd: "Serveur",
   serveur: "Serveur",
-  paperclip: "Paperclip",
 };
 
 type Group = { key: string; label: string; items: Alert[]; unread: number; live: boolean };

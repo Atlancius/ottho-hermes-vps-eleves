@@ -1,15 +1,13 @@
 import type { CellId } from "./config";
 import { allCellMeta, cellApi, cellApiCached, cellIds, knownCell } from "./cells";
-import { enabled } from "./features";
 import { hostdCached } from "./hostd";
-import { paperclipAgents } from "./paperclip";
 
 export type State = "ok" | "warn" | "error" | "unknown";
 export type AgentState = "working" | "idle" | "sleeping" | "error" | "unknown";
 export type Anomaly = { id: string; severity: "error" | "warn"; title: string; detail: string; source: string; link: string; ts: number };
 
 type OrgAgent = {
-  id: string; kind: "hermes" | "paperclip"; cell?: CellId; profile?: string; paperclip_id?: string;
+  id: string; kind: "hermes"; cell?: CellId; profile?: string;
   role: string; name: string; status: "active" | "sleeping"; reports_to: string | null; bot: boolean; chat: boolean; note?: string;
 };
 type Org = { version: number; cells: Record<string, { label: string; color: string }>; agents: OrgAgent[]; teams: Array<{ id: string; lead: string; members: string[] }> };
@@ -49,16 +47,9 @@ async function activityNow(): Promise<HostdActivity | null> {
   return r.ok && r.data && typeof r.data === "object" && r.data.agents ? r.data : null;
 }
 
-async function liveOf(a: OrgAgent, pcAgents: Awaited<ReturnType<typeof paperclipAgents>>, act: HostdActivity | null = null): Promise<{ state: AgentState; lastActivityAt: number | null; source: string; asOf: number; task?: string | null }> {
+async function liveOf(a: OrgAgent, act: HostdActivity | null = null): Promise<{ state: AgentState; lastActivityAt: number | null; source: string; asOf: number; task?: string | null }> {
   const asOf = Date.now();
   if (a.status === "sleeping") return { state: "sleeping", lastActivityAt: null, source: "organisation.yaml", asOf };
-  if (a.kind === "paperclip") {
-    const p = pcAgents?.find((x) => x.id === a.paperclip_id);
-    if (!p) return { state: "unknown", lastActivityAt: null, source: "paperclip", asOf };
-    const st = (p.status ?? "").toLowerCase();
-    const state: AgentState = st === "running" ? "working" : st === "error" || st === "failed" ? "error" : st === "paused" ? "sleeping" : st ? "idle" : "unknown";
-    return { state, lastActivityAt: p.lastHeartbeatAt, source: "paperclip /org", asOf };
-  }
   if (!a.cell || !a.profile || !knownCell(a.cell)) return { state: "unknown", lastActivityAt: null, source: "aucune source", asOf };
   // Source principale : l'activité hostd (sessions de travail kanban, sous-agents et dialogues compris).
   const h = act?.agents[`${a.cell}/${a.profile}`];
@@ -89,8 +80,8 @@ export async function orgWithLive() {
 async function computeOrg() {
   const { org, asOf } = await loadOrg();
   if (!org) return null;
-  const [pc, act] = await Promise.all([enabled("paperclip") ? paperclipAgents() : Promise.resolve(null), activityNow()]);
-  const agents = await Promise.all(org.agents.map(async (a) => ({ ...a, live: await liveOf(a, pc, act) })));
+  const act = await activityNow();
+  const agents = await Promise.all(org.agents.map(async (a) => ({ ...a, live: await liveOf(a, act) })));
   // Écarts : profils réels absents de l'organisation, ou l'inverse.
   const gaps: Array<{ kind: "missing_in_org" | "missing_profile"; cell: string; profile: string }> = [];
   for (const cid of cellIds()) {
@@ -138,7 +129,7 @@ export async function overview() {
     for (const c of ctr.data) {
       const st = c.status.toLowerCase();
       const down = !(st === "running" || st.startsWith("up"));
-      if (c.health === "unhealthy" || (down && (watched.has(c.name) || (enabled("paperclip") && /^paperclip/.test(c.name))))) {
+      if (c.health === "unhealthy" || (down && watched.has(c.name))) {
         add({ id: `ctr:${c.name}`, severity: "error", title: `Conteneur ${c.name}`, detail: `${c.status}${c.health ? ` (${c.health})` : ""}`, source: "docker ps", link: "/serveur" });
       }
     }
@@ -173,15 +164,10 @@ export async function overview() {
     if (a.live.state === "error") add({ id: `agent:${a.id}:error`, severity: "error", title: `Agent ${a.name}`, detail: `En erreur (${a.live.source}).`, source: a.live.source, link: `/agents/${a.id}` });
   }
 
-  const pc = enabled("paperclip") ? await paperclipAgents() : null;
-  const paperclip = !enabled("paperclip") ? null : pc === null
-    ? { status: "unknown" as State, summary: "Paperclip non relié ou injoignable.", asOf: null }
-    : { status: (pc.some((a) => /error|failed/i.test(a.status ?? "")) ? "warn" : "ok") as State, summary: `${pc.length} agent(s) Paperclip.`, asOf: now };
-
   anomalies.sort((a, b) => (a.severity === b.severity ? b.ts - a.ts : a.severity === "error" ? -1 : 1));
   const first = anomalies[0];
   return {
-    generatedAt: now, host, cells, paperclip, anomalies,
+    generatedAt: now, host, cells, anomalies,
     nextStep: first ? { title: first.title, detail: first.detail, link: first.link } : null,
   };
 }

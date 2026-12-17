@@ -93,16 +93,12 @@ export function parseActivity(input: unknown): RawActivity | null {
   return { asOf, agents, links, feed };
 }
 
-/** Index "<cell>/<profile>" (et variantes Paperclip) → identifiant d'agent. */
+/** Index "<cell>/<profile>" (et identifiant brut) → identifiant d'agent. */
 export function agentKeyIndex(agents: Agent[]): Map<string, string> {
   const idx = new Map<string, string>();
   for (const a of agents) {
     idx.set(a.id, a.id);
     if (a.cell && a.profile) idx.set(`${a.cell}/${a.profile}`, a.id);
-    if (a.kind === "paperclip") {
-      idx.set(`paperclip/${a.id}`, a.id);
-      if (a.paperclip_id) idx.set(`paperclip/${a.paperclip_id}`, a.id);
-    }
   }
   return idx;
 }

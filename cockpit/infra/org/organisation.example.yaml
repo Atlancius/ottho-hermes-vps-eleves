@@ -9,8 +9,8 @@ cells:
   admin:    {label: ADMIN,    color: "#F2E5CF"}
   business: {label: BUSINESS, color: "#E98569"}
 
-# role : maitre | cadre | equipe | perso | systeme | paperclip
-# kind : hermes (profil d'une cellule) | paperclip (agent Paperclip, avec paperclip_id)
+# role : maitre | cadre | equipe | perso | systeme
+# kind : hermes (profil d'une cellule)
 # status : active | sleeping
 agents:
   - {id: maitre, kind: hermes, cell: admin, profile: maitre, role: maitre, name: "Maître", status: active, reports_to: null, bot: true, chat: true}

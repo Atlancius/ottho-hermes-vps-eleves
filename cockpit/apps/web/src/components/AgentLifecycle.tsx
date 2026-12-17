@@ -13,7 +13,7 @@ import { IconMoon, IconPlay, IconUsers } from "./icons";
 import { ErrorNote, Modal, useToast } from "./ui";
 
 type Step = { step: string; ok: boolean; detail?: string };
-const EDIT_ROLES: Array<Exclude<AgentRole, "maitre" | "paperclip">> = ["cadre", "equipe", "perso", "systeme"];
+const EDIT_ROLES: Array<Exclude<AgentRole, "maitre">> = ["cadre", "equipe", "perso", "systeme"];
 
 export function LifecycleActions({ agent, org, onChanged }: { agent: Agent; org: Org | undefined; onChanged: () => void }) {
   const [editing, setEditing] = useState(false);

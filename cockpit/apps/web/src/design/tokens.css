@@ -2,7 +2,7 @@
  * Cockpit Hermes — jetons du système de design.
  * Nuit de pétrole profond, verre bleu-vert, laiton des ailes d'Hermès.
  * Les couleurs de cellule (ADMIN ivoire, BUSINESS corail, PERSO turquoise, MAIL ardoise)
- * et la palette Feutrine de Paperclip sont fixées par l'identité : ne jamais les modifier.
+ * sont fixées par l'identité : ne jamais les modifier.
  *
  * Sombre par défaut ; clair via data-theme="light" ou prefers-color-scheme sans choix explicite.
  * Les anciennes variables (--bg, --surface, --border, --text, --text-2…) restent définies :
@@ -68,12 +68,6 @@
   --business-ink: #f3a08a;
   --perso-ink: #9fdcd8;
   --mail-ink: #aebad0;
-
-  /* Paperclip — palette Feutrine */
-  --sauge: #858d72;
-  --terre: #bc784f;
-  --lavande: #a295b1;
-  --paperclip-ink: #b8c09f;
 
   /* --- Typographie -------------------------------------------------------- */
   --font-display: "Funnel Display Variable", "Funnel Sans Variable", ui-sans-serif, system-ui, sans-serif;
@@ -180,7 +174,6 @@
   --business-ink: #b24a2e;
   --perso-ink: #23716c;
   --mail-ink: #47566e;
-  --paperclip-ink: #5b6249;
   --shadow-1: 0 1px 2px rgb(10 40 48 / 0.05), 0 14px 32px -20px rgb(10 40 48 / 0.28);
   --shadow-2: 0 2px 4px rgb(10 40 48 / 0.05), 0 34px 60px -30px rgb(10 40 48 / 0.35);
   --glow-brass: 0 0 0 1px rgb(170 120 30 / 0.35), 0 10px 26px -12px rgb(196 145 46 / 0.55);
@@ -239,7 +232,6 @@
     --business-ink: #b24a2e;
     --perso-ink: #23716c;
     --mail-ink: #47566e;
-    --paperclip-ink: #5b6249;
     --shadow-1: 0 1px 2px rgb(10 40 48 / 0.05), 0 14px 32px -20px rgb(10 40 48 / 0.28);
     --shadow-2: 0 2px 4px rgb(10 40 48 / 0.05), 0 34px 60px -30px rgb(10 40 48 / 0.35);
     --glow-brass: 0 0 0 1px rgb(170 120 30 / 0.35), 0 10px 26px -12px rgb(196 145 46 / 0.55);

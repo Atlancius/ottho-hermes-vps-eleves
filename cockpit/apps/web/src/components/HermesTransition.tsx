@@ -2,8 +2,8 @@
 //
 //   GRAND robot Hermès pixel (pixelRobotFrames.ts, 44 x 52, 8 images) qui marche sur place à ~9 images/s,
 //   chaque pixel rendu par un glyphe coloré (chiffres, lettres, katakana), lueur laiton + turquoise ;
-//   décor en parallaxe : Mercure au fond, bâtiments du QG (un par cellule du registre, avec son nom et sa couleur,
-//   plus l'atelier si Paperclip est actif ; trois bâtiments anonymes si aucune cellule n'est connue),
+//   décor en parallaxe : Mercure au fond, bâtiments du QG (un par cellule du registre, avec son nom et sa couleur ;
+//   trois bâtiments anonymes si aucune cellule n'est connue),
 //   sol qui défile sous ses pas, pluie de « télégrammes » discrète, voile sur les bords.
 //   Sous la scène : une phrase qui se décode lettre par lettre (glyphes violets → lettres orange), curseur bloc,
 //   barre à segments, méta `hermes//0x…//<jour en toutes lettres>` dont le compteur défile.
@@ -16,8 +16,7 @@
 // « Réduire les animations » : image fixe, texte affiché d'emblée, fondu court.
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { hasFeature } from "../capabilities";
-import { CELL_PALETTE, getCells, PAPERCLIP_COLOR } from "../cells";
+import { CELL_PALETTE, getCells } from "../cells";
 import { useMediaQuery } from "../hooks";
 import { PX_FRAMES, PX_H, PX_PALETTE, PX_W } from "../pixelRobotFrames";
 
@@ -85,7 +84,7 @@ const LIGHT: Pal = {
   outlineAlpha: 1,
 };
 // Bâtiments du QG : couleur d'identité de la cellule, largeur et hauteur en cases, forme de toit.
-type Roof = "dome" | "flat" | "peak" | "saw";
+type Roof = "dome" | "flat" | "peak";
 type Building = { label: string; color: string; w: number; h: number; roof: Roof };
 /** Silhouettes attribuées aux cellules dans l'ordre du registre (cycle déterministe). */
 const SHAPES: ReadonlyArray<Omit<Building, "label" | "color">> = [
@@ -96,15 +95,13 @@ const SHAPES: ReadonlyArray<Omit<Building, "label" | "color">> = [
   { w: 16, h: 25, roof: "peak" },
   { w: 18, h: 19, roof: "dome" },
 ];
-const ATELIER: Omit<Building, "label" | "color"> = { w: 17, h: 15, roof: "saw" };
 
-/** Un bâtiment par cellule (assez large pour son enseigne), plus l'atelier ; trois anonymes sans cellule. */
+/** Un bâtiment par cellule (assez large pour son enseigne) ; trois anonymes sans cellule. */
 function buildings(): Building[] {
   const cells = getCells();
   const list: Building[] = cells.length
     ? cells.map((c, i) => ({ label: c.label.toUpperCase(), color: c.color, ...SHAPES[i % SHAPES.length] }))
     : CELL_PALETTE.slice(0, 3).map((color, i) => ({ label: "", color, ...SHAPES[i] }));
-  if (hasFeature("paperclip")) list.push({ label: "ATELIER", color: PAPERCLIP_COLOR, ...ATELIER });
   return list.map((b) => ({ ...b, w: Math.max(b.w, Math.min(26, b.label.length + 4)) }));
 }
 
@@ -249,7 +246,6 @@ function skyline(cell: number, dpr: number, pal: Pal, font: string, list: Buildi
     const mid = x0 + Math.floor(b.w / 2);
     if (b.roof === "dome") for (let k = 0; k < 4; k++) for (let x = mid - 4 + k; x <= mid + 4 - k; x++) put(x, top - 1 - k, body, "◆", 0.8);
     if (b.roof === "peak") for (let k = 0; k < Math.ceil(b.w / 2); k++) for (let x = x0 + k; x < x0 + b.w - k; x++) put(x, top - 1 - k, body, "^", 0.8);
-    if (b.roof === "saw") for (let x = x0; x < x0 + b.w; x++) if ((x - x0) % 4 < 3) put(x, top - 1 - ((x - x0) % 4 === 1 ? 1 : 0), body, "/", 0.8);
     if (b.roof === "flat") for (let k = 0; k < 4; k++) put(x0 + b.w - 3, top - 1 - k, body, "|", 0.85);
     // Enseigne : le nom de la cellule, lettres pleines dans sa couleur.
     const label = b.label;

@@ -138,7 +138,7 @@ def gateway_state(cell, tries=9, pause=5):
     return st
 
 
-def check_cells(plan, deep):
+def check_cells(plan, deep, wait_starting=True):
     guard = json.load(open(os.path.join(KIT, "templates", "guardrails.json")))
     for c in plan["cells"]:
         cell = c["id"]
@@ -147,6 +147,14 @@ def check_cells(plan, deep):
             add(f"cellule {cell}", "fail", f"conteneur hermes-{cell} absent", "sudo ottho-hermes deploy")
             continue
         h = health(d)
+        # Conteneur relancé (redémarrage du VPS, docker restart) : Hermes 1.0.6 met 60 à 75 s à devenir sain.
+        # « starting » est relu toutes les 5 s, 120 s au plus (pas pour status, qui reste instantané).
+        waited = 0
+        while wait_starting and h == "starting" and waited < 120:
+            time.sleep(5)
+            waited += 5
+            d = inspect(f"hermes-{cell}") or d
+            h = health(d)
         add(f"cellule {cell}", "ok" if h == "healthy" else "fail", f"hermes-{cell} : {h}",
             f"sudo docker logs --tail 80 hermes-{cell}" if h != "healthy" else "")
         restarts = d.get("RestartCount", 0)
@@ -263,6 +271,7 @@ def check_peers(plan):
         '    except Exception: return 0',
         "print(get({}), get({'Authorization':'Bearer '+key}) if key else -1)",
     ])
+    peer_deadline = time.monotonic() + 60
     for link in d["peers"]:
         cat = f"lien {link['caller_profile']} → {link['peer_name']}"
         code, out = hx(link["caller_cell"], "-p", link["caller_profile"], "peer", "list")
@@ -271,9 +280,15 @@ def check_peers(plan):
             "sudo ottho-hermes deploy" if "[key set]" not in line else "")
         # Effet réel : sans clé → 401 ; avec la clé détenue par l'appelant → 200 (aucun appel de modèle).
         var = "HERMES_PEER_" + link["peer_name"].upper().replace("-", "_") + "_KEY"
-        code, out = run(["docker", "exec", "-u", "hermes", f"hermes-{link['caller_cell']}", "/opt/hermes/.venv/bin/python", "-I", "-c",
-                         probe, link["url"], var, f"/opt/data/profiles/{link['caller_profile']}/.env"])
-        parts = out.strip().split()
+        # Juste après deploy, le serveur API d'une cellule relancée n'écoute qu'après le chargement de ses profils
+        # (5 à 10 s en Hermes 1.0.6) : une connexion refusée (code 0) est relue toutes les 5 s, 60 s au plus en tout.
+        while True:
+            code, out = run(["docker", "exec", "-u", "hermes", f"hermes-{link['caller_cell']}", "/opt/hermes/.venv/bin/python", "-I",
+                             "-c", probe, link["url"], var, f"/opt/data/profiles/{link['caller_profile']}/.env"])
+            parts = out.strip().split()
+            if parts[-2:] != ["0", "0"] or time.monotonic() >= peer_deadline:
+                break
+            time.sleep(5)
         good = parts[-2:] == ["401", "200"] if len(parts) >= 2 else False
         add(cat, "ok" if good else "fail",
             "canal joignable, refusé sans clé (401), accepté avec la clé du profil (200)" if good
@@ -301,7 +316,7 @@ def check_edge(plan):
     code, out = run(["docker", "ps", "--format", "{{.Names}}\t{{.Image}}"])
     traefik = next((l.split("\t") for l in out.splitlines() if "traefik" in l.lower()), None)
     if not traefik:
-        add("traefik", "fail" if (plan["cockpit"].get("enabled") or plan["paperclip"].get("enabled")) else "warn",
+        add("traefik", "fail" if plan["cockpit"].get("enabled") else "warn",
             "Traefik absent", "sudo ottho-hermes security --only traefik")
         return
     d = inspect(traefik[0])
@@ -319,8 +334,6 @@ def check_edge(plan):
     if plan["cockpit"].get("enabled"):
         hosts += [("cockpit", f"{plan['cockpit']['hostname']}.{base}", "/api/health"),
                   ("écrans natifs", f"{plan['cockpit']['native_hostname']}.{base}", "/")]
-    if plan["paperclip"].get("enabled"):
-        hosts.append(("paperclip", f"{plan['paperclip']['hostname']}.{base}", "/api/health"))
     for label, host, path in hosts:
         code, hdr = http(f"https://{host}{path}")
         good = isinstance(code, int) and code < 500
@@ -373,29 +386,7 @@ def sshd_port():
     return m.group(1) if m else "22"
 
 
-# --------------------------------------------------------------------------- Paperclip & cockpit
-def check_paperclip(plan):
-    if not plan["paperclip"].get("enabled"):
-        return
-    code, out = run(["docker", "ps", "-a", "--format", "{{.Names}}\t{{.Image}}"])
-    ctr = next((l.split("\t")[0] for l in out.splitlines() if "paperclip" in l.lower()), None)
-    if not ctr:
-        add("paperclip", "fail", "Paperclip absent", "sudo ottho-hermes paperclip")
-        return
-    d = inspect(ctr)
-    add("paperclip", "ok" if health(d) in ("healthy", "running") else "fail", f"{ctr} : {health(d)}")
-    add("paperclip", "ok" if "@sha256:" in d["Config"]["Image"] else "warn", "image figée par empreinte"
-        if "@sha256:" in d["Config"]["Image"] else f"image non figée ({d['Config']['Image']})", "sudo ottho-hermes paperclip")
-    mounts = {m.get("Destination"): m.get("Source") for m in d.get("Mounts", [])}
-    cfg = os.path.join(mounts.get("/paperclip", ""), "instances", "default", "config.json")
-    try:
-        disabled = json.load(open(cfg)).get("auth", {}).get("disableSignUp")
-        add("paperclip", "ok" if disabled else "fail", "inscription publique fermée" if disabled else "inscription publique OUVERTE",
-            "fermer l'inscription (auth.disableSignUp: true) puis redémarrer Paperclip" if not disabled else "")
-    except (OSError, ValueError):
-        add("paperclip", "warn", "configuration Paperclip illisible (inscription non vérifiée)")
-
-
+# --------------------------------------------------------------------------- cockpit
 def check_cockpit(plan):
     if not plan["cockpit"].get("enabled"):
         return
@@ -438,13 +429,12 @@ def main(argv):
     check_system()
     check_docker()
     check_networks(plan)
-    check_cells(plan, deep=False)
+    check_cells(plan, deep=False, wait_starting=not summary)
     if not summary:
         check_org(plan)
         check_peers(plan)
         check_edge(plan)
         check_firewall()
-        check_paperclip(plan)
         check_cockpit(plan)
         if "--deep" in argv:
             check_deep(plan)

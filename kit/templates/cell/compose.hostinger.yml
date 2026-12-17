@@ -1,4 +1,4 @@
-# Cellule Hermes @@CELL_LABEL@@ — générée par le kit Ottho Hermes VPS sur l'image Hostinger du catalogue
+# Cellule Hermes @@CELL_LABEL@@, générée par le kit Ottho Hermes VPS sur l'image Hostinger du catalogue
 # Docker Manager (ghcr.io/hostinger/hvps-hermes-agent, épinglée par empreinte). Ne pas éditer à la main :
 # modifier le plan puis relancer `ottho-hermes deploy`. Aucun secret ici (voir .env.dashboard, 600 root).
 # L'entrée de l'image Hostinger lance elle-même `gateway run` et, depuis Hermes 1.0, la Webapp de la gateway

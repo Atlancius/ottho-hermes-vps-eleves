@@ -414,11 +414,6 @@ button.card:active {
 .badge-unknown {
   color: var(--ink-2);
 }
-.badge-paperclip {
-  color: var(--paperclip-ink);
-  background: color-mix(in srgb, var(--sauge) 18%, transparent);
-  border-color: transparent;
-}
 .badge-brass {
   color: var(--brass-text);
   background: var(--brass-soft);
@@ -459,10 +454,6 @@ button.card:active {
 .feed-cell,
 .cell-tile {
   --cell-ink: color-mix(in srgb, var(--cell, var(--ink-2)) 62%, var(--ink));
-}
-.cell-paperclip {
-  --cell: var(--sauge);
-  --cell-ink: var(--paperclip-ink);
 }
 
 /* Puce d'état en pilule (« Agents · 14 actifs ») */

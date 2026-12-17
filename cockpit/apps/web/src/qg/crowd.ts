@@ -50,18 +50,17 @@ function easeOutBack(x: number): number {
 }
 
 /** Position debout devant le mobilier, assise, et recul de la chaise, dans le repère du poste (avant = +z). */
-const STAND_Z: Record<Station["seat"], number> = { office: 0.1, master: 0.05, meeting: 0.26, lounge: 0.58, stool: 0.1 };
-const SIT_Z: Record<Station["seat"], number> = { office: -0.23, master: -0.27, meeting: -0.2, lounge: -0.06, stool: -0.2 };
+const STAND_Z: Record<Station["seat"], number> = { office: 0.1, master: 0.05, meeting: 0.26, lounge: 0.58 };
+const SIT_Z: Record<Station["seat"], number> = { office: -0.23, master: -0.27, meeting: -0.2, lounge: -0.06 };
 /** Chaise d'un robot endormi : à demi reculée (il s'y assoit, un peu en retrait du bureau, donc visible). */
 const SIT_CHAIR = 0.55;
-const CHAIR_BACK: Record<Station["seat"], number> = { office: -0.36, master: -0.42, meeting: -0.3, lounge: 0, stool: -0.3 };
+const CHAIR_BACK: Record<Station["seat"], number> = { office: -0.36, master: -0.42, meeting: -0.3, lounge: 0 };
 /** Places d'approche autour d'un poste visité (repère du poste). */
 const APPROACH: Record<Station["seat"], P2[]> = {
   office: [{ x: 0.8, z: 0.12 }, { x: -0.8, z: 0.12 }, { x: 0, z: -1.0 }, { x: 0.75, z: -0.55 }, { x: -0.75, z: -0.55 }],
   master: [{ x: 1.2, z: 0.1 }, { x: -1.2, z: 0.1 }, { x: 0, z: -1.05 }],
   meeting: [{ x: 0.72, z: -0.35 }, { x: -0.72, z: -0.35 }, { x: 0, z: -1.0 }],
   lounge: [{ x: 0.75, z: 0.75 }, { x: -0.75, z: 0.75 }, { x: 0, z: 1.3 }],
-  stool: [{ x: 0.8, z: 0.12 }, { x: -0.8, z: 0.12 }, { x: 0, z: -0.95 }],
 };
 const TALK_S = 6.5;
 

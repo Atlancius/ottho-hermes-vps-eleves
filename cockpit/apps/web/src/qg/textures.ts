@@ -1,9 +1,8 @@
-// Textures dessinées en canvas : écrans faciaux Soft 3D, visages brodés Feutrine,
-// bruit de feutrine, poches cousues, indicateurs au-dessus de la tête, étiquettes de zone.
+// Textures dessinées en canvas : écrans faciaux Soft 3D, indicateurs au-dessus de la tête, étiquettes de zone.
 
 import { CanvasTexture, RepeatWrapping, SRGBColorSpace } from "three";
 import type { AgentState } from "../types";
-import { FELT, SOFT, type FeltVariant } from "./constants";
+import { SOFT } from "./constants";
 import type { ResourceCache } from "./resources";
 
 type Ctx = CanvasRenderingContext2D;
@@ -163,164 +162,6 @@ export function softFaceTextures(res: ResourceCache, state: AgentState): { map: 
 }
 
 // ---------------------------------------------------------------------------
-// Feutrine : visage brodé
-// ---------------------------------------------------------------------------
-
-function stitchStroke(ctx: Ctx, h: number, color: string, width = 0.022): void {
-  ctx.strokeStyle = color;
-  ctx.lineWidth = width * h;
-  ctx.setLineDash([0.055 * h, 0.035 * h]);
-  ctx.lineCap = "round";
-  ctx.stroke();
-  ctx.setLineDash([]);
-}
-
-export function feltFaceTexture(res: ResourceCache, v: FeltVariant, state: AgentState): CanvasTexture {
-  return res.texture(`felt-face:${v.id}:${state}`, () => {
-    const w = res.lite ? 256 : 448;
-    const h = Math.round(w * 0.8);
-    const { c, ctx } = canvas(w, h);
-    const panel = v.id === "f01";
-
-    // Fond : panneau rectangulaire (F01) ou ovale (F02, F03), bord cousu.
-    if (panel) roundRect(ctx, 3, 3, w - 6, h - 6, h * 0.26);
-    else ellipse(ctx, w / 2, h / 2, w / 2 - 3, h / 2 - 3);
-    ctx.fillStyle = v.face;
-    ctx.fill();
-    if (panel) roundRect(ctx, 0.06 * h, 0.06 * h, w - 0.12 * h, h - 0.12 * h, h * 0.2);
-    else ellipse(ctx, w / 2, h / 2, w / 2 - 0.07 * h, h / 2 - 0.07 * h);
-    stitchStroke(ctx, h, panel ? FELT.thread : "#B9A27F");
-
-    const lx = 0.34 * w;
-    const rx = 0.66 * w;
-    const cy = 0.5 * h;
-    const erx = panel ? 0.085 * w : 0.095 * w;
-    const ery = panel ? 0.17 * h : 0.21 * h;
-    const iris = panel ? FELT.eyeWhite : FELT.pupil;
-    const pupil = panel ? FELT.pupil : "#0E1428";
-
-    if (state === "sleeping") {
-      // Yeux fermés, fil gris.
-      ctx.strokeStyle = FELT.closed;
-      ctx.lineWidth = 0.04 * h;
-      ctx.lineCap = "round";
-      for (const x of [lx, rx]) {
-        ctx.beginPath();
-        ctx.arc(x, cy - 0.02 * h, erx * 0.9, 0.12 * Math.PI, 0.88 * Math.PI);
-        ctx.stroke();
-      }
-      return toTexture(c);
-    }
-
-    for (const x of [lx, rx]) {
-      ellipse(ctx, x, cy, erx, ery);
-      ctx.fillStyle = iris;
-      ctx.fill();
-      ellipse(ctx, x, cy, erx, ery);
-      stitchStroke(ctx, h, panel ? "#C9BFA8" : "#3A3F5C", 0.014);
-      ellipse(ctx, x + 0.01 * w, cy + 0.03 * h, erx * 0.5, ery * 0.5);
-      ctx.fillStyle = pupil;
-      ctx.fill();
-      ellipse(ctx, x - erx * 0.32, cy - ery * 0.35, erx * 0.2, ery * 0.16);
-      ctx.fillStyle = "rgba(255,255,255,0.85)";
-      ctx.fill();
-    }
-
-    if (state === "idle") {
-      // Paupières mi-closes, dans la couleur du visage, ourlet cousu.
-      for (const x of [lx, rx]) {
-        ctx.fillStyle = v.face;
-        ctx.fillRect(x - erx * 1.25, cy - ery * 1.3, erx * 2.5, ery * 1.25);
-        ctx.beginPath();
-        ctx.moveTo(x - erx * 1.05, cy - ery * 0.05);
-        ctx.lineTo(x + erx * 1.05, cy - ery * 0.05);
-        ctx.strokeStyle = panel ? FELT.thread : "#6B5A44";
-        ctx.lineWidth = 0.03 * h;
-        ctx.lineCap = "round";
-        ctx.stroke();
-      }
-    }
-    if (state === "error") {
-      // Sourcils inquiets brodés.
-      ctx.strokeStyle = panel ? FELT.thread : "#6B5A44";
-      ctx.lineWidth = 0.03 * h;
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.moveTo(lx - erx, cy - ery * 1.35);
-      ctx.lineTo(lx + erx * 0.8, cy - ery * 1.15);
-      ctx.moveTo(rx + erx, cy - ery * 1.35);
-      ctx.lineTo(rx - erx * 0.8, cy - ery * 1.15);
-      ctx.stroke();
-    }
-    return toTexture(c);
-  });
-}
-
-/** Bruit de feutrine (fibres) : sert de map (multipliée par la couleur) et de bumpMap. */
-export function feltNoiseTexture(res: ResourceCache): CanvasTexture {
-  return res.texture("felt-noise", () => {
-    const size = res.lite ? 96 : 192;
-    const { c, ctx } = canvas(size, size);
-    const img = ctx.createImageData(size, size);
-    const rnd = prng(20261020);
-    for (let i = 0; i < size * size; i++) {
-      const v = 214 + Math.floor(rnd() * 41);
-      img.data[i * 4] = v;
-      img.data[i * 4 + 1] = v;
-      img.data[i * 4 + 2] = v;
-      img.data[i * 4 + 3] = 255;
-    }
-    ctx.putImageData(img, 0, 0);
-    // Fibres courtes, claires et sombres.
-    for (let i = 0; i < size * 3; i++) {
-      const x = rnd() * size;
-      const y = rnd() * size;
-      const a = rnd() * Math.PI;
-      const l = 2 + rnd() * 5;
-      ctx.strokeStyle = rnd() > 0.5 ? "rgba(255,255,255,0.35)" : "rgba(80,80,80,0.18)";
-      ctx.lineWidth = 0.8;
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-      ctx.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l);
-      ctx.stroke();
-    }
-    const t = toTexture(c);
-    t.wrapS = RepeatWrapping;
-    t.wrapT = RepeatWrapping;
-    t.repeat.set(2, 2);
-    return t;
-  });
-}
-
-/** Poche ou ventre cousu (feutrine). */
-export function patchTexture(res: ResourceCache, color: string, shape: "rect" | "oval"): CanvasTexture {
-  return res.texture(`felt-patch:${color}:${shape}`, () => {
-    const w = res.lite ? 128 : 256;
-    const h = Math.round(w * 0.85);
-    const { c, ctx } = canvas(w, h);
-    if (shape === "rect") roundRect(ctx, 2, 2, w - 4, h - 4, h * 0.18);
-    else ellipse(ctx, w / 2, h / 2, w / 2 - 2, h / 2 - 2);
-    ctx.fillStyle = color;
-    ctx.fill();
-    if (shape === "rect") roundRect(ctx, 0.08 * h, 0.08 * h, w - 0.16 * h, h - 0.16 * h, h * 0.12);
-    else ellipse(ctx, w / 2, h / 2, w / 2 - 0.08 * h, h / 2 - 0.08 * h);
-    stitchStroke(ctx, h, "#7A5A3E", 0.03);
-    if (shape === "rect") {
-      ctx.strokeStyle = "#5C3F2B";
-      ctx.lineWidth = 0.045 * h;
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.moveTo(0.62 * w, 0.32 * h);
-      ctx.lineTo(0.62 * w, 0.58 * h);
-      ctx.moveTo(0.74 * w, 0.32 * h);
-      ctx.lineTo(0.74 * w, 0.58 * h);
-      ctx.stroke();
-    }
-    return toTexture(c);
-  });
-}
-
-// ---------------------------------------------------------------------------
 // Indicateurs et étiquettes
 // ---------------------------------------------------------------------------
 
@@ -358,7 +199,7 @@ const DISPLAY_FONT = `"Funnel Display Variable", "Funnel Sans Variable", Inter, 
 
 /**
  * Plaque de département : nom en capitales, gros et gras, sur fond couleur de cellule, double liseré.
- * « ATELIER · Paperclip » s'écrit sur deux lignes (nom, puis sous-titre plus petit).
+ * Un libellé « NOM · sous-titre » s'écrit sur deux lignes (nom, puis sous-titre plus petit).
  */
 export function plaqueTexture(res: ResourceCache, text: string, bg: string, ink: string): { texture: CanvasTexture; aspect: number } {
   const texture = res.texture(`plaque2:${text}:${bg}:${ink}`, () => {

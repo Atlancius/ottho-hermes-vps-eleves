@@ -47,7 +47,7 @@ def normalize(p):
     p["network"] = net
     p.setdefault("timezone", "Etc/UTC")
     p.setdefault("language", "français")
-    p.setdefault("paperclip", {"enabled": False})
+    p.pop("paperclip", None)  # option retirée en 2.0.0 : clé d'un ancien plan ignorée
     p.setdefault("cockpit", {"enabled": False})
     p.setdefault("security", {})
     tr = p.setdefault("traefik", {})
@@ -102,7 +102,7 @@ def validate(p):
         errs.append("hermes.image invalide")
     hostinger_image = (h.get("image") or "").startswith("ghcr.io/hostinger/")
     if not re.match(r"^v?\d+\.\d+\.\d+$", h.get("tag") or "") and not (hostinger_image and h.get("tag") == "latest"):
-        errs.append("hermes.tag doit être une version (ex. v1.0.3) ; « latest » seulement pour l'image Hostinger (figée par empreinte au déploiement)")
+        errs.append("hermes.tag doit être une version (ex. v1.0.6) ; « latest » seulement pour l'image Hostinger (figée par empreinte au déploiement)")
     cells = p.get("cells") or []
     if not 1 <= len(cells) <= 8:
         errs.append("entre 1 et 8 cellules")
@@ -177,12 +177,6 @@ def validate(p):
             errs.append(f"agent {aid}: model.provider et model.model requis")
         if role == "equipe" and a.get("cell") != (by_id.get(rt) or {}).get("cell"):
             errs.append(f"agent {aid}: un équipier vit dans la cellule de son cadre (Kanban partagé)")
-    pc = p.get("paperclip") or {}
-    if pc.get("enabled") and not ID_RE.match(pc.get("hostname") or ""):
-        errs.append("paperclip.hostname invalide (sous-domaine simple)")
-    if "mem_limit_mb" in pc and not (isinstance(pc["mem_limit_mb"], int) and not isinstance(pc["mem_limit_mb"], bool)
-                                     and 768 <= pc["mem_limit_mb"] <= 8192):
-        errs.append("paperclip.mem_limit_mb : entier entre 768 et 8192")
     # Champs recopiés dans des fichiers compose ou YAML : formats stricts (aucune injection possible).
     tz = p.get("timezone") or ""
     if not re.match(r"^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+){0,2}$", tz):
@@ -220,8 +214,8 @@ def validate(p):
     tr = p.get("traefik") or {}
     if tr.get("mode") not in ("install", "reuse", "none"):
         errs.append("traefik.mode : install, reuse ou none")
-    if tr.get("mode") == "none" and (ck.get("enabled") or pc.get("enabled")):
-        errs.append("cockpit et Paperclip passent par HTTPS : traefik.mode install ou reuse, avec un domaine")
+    if tr.get("mode") == "none" and ck.get("enabled"):
+        errs.append("le cockpit passe par HTTPS : traefik.mode install ou reuse, avec un domaine")
     if tr.get("mode") == "install" and not re.match(r"^[^@\s]+@[^@\s]+\.[a-z]{2,}$", p.get("acme_email") or ""):
         errs.append("acme_email requis pour installer Traefik (certificats Let's Encrypt)")
     return errs
@@ -384,17 +378,17 @@ def soul(p, agent_id, templates_dir):
         return f"Kanban de la cellule {cells[target['cell']]['label']} (assignee `{target['profile']}`)"
 
     sub_rows = "\n".join(
-        f"| {s['name']} | `{s['profile']}` | {s.get('mission') or '—'} | {channel(s)} |" for s in subs
-    ) or "| — | — | Aucun pour l'instant | — |"
+        f"| {s['name']} | `{s['profile']}` | {s.get('mission') or '-'} | {channel(s)} |" for s in subs
+    ) or "| - | - | Aucun pour l'instant | - |"
     values = {
         "AGENT_NAME": a["name"],
         "PROFILE": a["profile"],
         "MISSION": (a.get("mission") or "À préciser avec ton humain.").strip(),
         "OWNER": (p.get("owner_name") or "ton humain").strip(),
         "CELL_LABEL": cells[a["cell"]]["label"],
-        "BOSS_NAME": boss["name"] if boss else "—",
-        "BOSS_PROFILE": boss["profile"] if boss else "—",
-        "BOSS_CHANNEL": channel(boss) if boss else "—",
+        "BOSS_NAME": boss["name"] if boss else "-",
+        "BOSS_PROFILE": boss["profile"] if boss else "-",
+        "BOSS_CHANNEL": channel(boss) if boss else "-",
         "SUBORDINATES_TABLE": sub_rows,
         "LANGUAGE": p.get("language") or "français",
     }
@@ -404,11 +398,47 @@ def soul(p, agent_id, templates_dir):
     return re.sub(r"@@([A-Z0-9_]+)@@", lambda m: values[m.group(1)], text)
 
 
+def org_strip_paperclip(org):
+    """Organisation d'une installation 1.x : retire les agents Paperclip (option retirée en 2.0.0).
+
+    Rend (organisation, identifiants retirés, nombre de champs paperclip_id retirés) ; lève ValueError si un agent restant rend compte à un agent
+    retiré (cas à trancher par la personne : deploy --rewrite-org)."""
+    agents = org.get("agents") or []
+    removed = [a.get("id") for a in agents if isinstance(a, dict) and a.get("kind") == "paperclip"]
+    kept, fields = [], 0
+    for a in agents:
+        if isinstance(a, dict) and a.get("kind") == "paperclip":
+            continue
+        if isinstance(a, dict) and "paperclip_id" in a:
+            del a["paperclip_id"]
+            fields += 1
+        if isinstance(a, dict):
+            if a.get("reports_to") in removed:
+                raise ValueError(f"l'agent {a.get('id')} rend compte à un agent Paperclip retiré ({a['reports_to']})")
+        kept.append(a)
+    org["agents"] = kept
+    for t in org.get("teams") or []:
+        if isinstance(t, dict) and isinstance(t.get("members"), list):
+            t["members"] = [m for m in t["members"] if m not in removed]
+    return org, removed, fields
+
+
 def main(argv):
     if len(argv) < 3:
         print(__doc__)
         return 2
     cmd, path = argv[1], argv[2]
+    if cmd == "org-strip-paperclip":
+        # Réécrit sur stdout l'organisation sans ses agents Paperclip ; code 3 si rien n'est à retirer.
+        import yaml
+        with open(path, encoding="utf-8") as fh:
+            org, removed, fields = org_strip_paperclip(yaml.safe_load(fh) or {})
+        if not removed and not fields:
+            return 3
+        sys.stdout.write(yaml.safe_dump(org, allow_unicode=True, sort_keys=False))
+        print(f"agents Paperclip retirés : {', '.join(str(r) for r in removed) or 'aucun'} ; champs paperclip_id retirés : {fields}",
+              file=sys.stderr)
+        return 0
     p = load(path)
     if cmd == "validate":
         errs = validate(p)

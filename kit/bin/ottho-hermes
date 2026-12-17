@@ -12,7 +12,7 @@ cd /
 
 usage() {
   cat <<'EOF'
-Kit Ottho Hermes VPS — commandes (en root) :
+Kit Ottho Hermes VPS, commandes (en root) :
 
   install-kit <dossier>   Installe ou met à jour le kit depuis un dossier téléversé (kit/ + cockpit/)
   analyse [--pretty]      Analyse en lecture seule du serveur (JSON)
@@ -20,12 +20,11 @@ Kit Ottho Hermes VPS — commandes (en root) :
   plan-show               Affiche le plan enregistré et ses valeurs dérivées
   prepare                 Socle : Docker, réglages du démon, réseaux internes, dossiers
   deploy                  Cellules Hermes, profils, organisation, garde-fous, liens entre agents
-  secret <action> ...     Saisie masquée des secrets (jetons Telegram, clés de modèle) — à lancer
+  secret <action> ...     Saisie masquée des secrets (jetons Telegram, clés de modèle), à lancer
                           toi-même dans un terminal : sudo ottho-hermes secret help
   telegram-test [agent]   Vérifie chaque bot (getMe) et envoie un message de test à son humain
   security [--dry-run] [--only <partie>]
                           Durcissement : pare-feu, fail2ban, SSH, Traefik, mises à jour, Docker
-  paperclip [--dry-run]   Déploie Paperclip (image du catalogue Hostinger, épinglée)
   cockpit [--dry-run]     Construit et installe l'interface Cockpit Hermes
   cockpit-enroll          Affiche le lien d'inscription unique du cockpit (à lancer toi-même)
   verify [--json]         Contrôle complet de l'installation
@@ -92,7 +91,6 @@ case "$cmd" in
   secret) exec bash "$KIT_DIR/steps/secret.sh" "$@" ;;
   telegram-test) exec python3 "$KIT_DIR/steps/telegram_test.py" "$@" ;;
   security) run_detached security bash "$KIT_DIR/steps/security.sh" "$@" ;;
-  paperclip) run_detached paperclip bash "$KIT_DIR/steps/paperclip.sh" "$@" ;;
   cockpit) run_detached cockpit bash "$KIT_DIR/steps/cockpit.sh" "$@" ;;
   logs) follow_log "${1:?usage : ottho-hermes logs <étape>}" ;;
   cockpit-enroll) exec bash "$KIT_DIR/steps/cockpit.sh" --enroll "$@" ;;

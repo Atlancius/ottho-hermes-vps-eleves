@@ -57,7 +57,7 @@ export function CellChip({ cell, color }: { cell?: string | null; color?: string
 }
 export const Chip = CellChip;
 
-export function Badge({ children, tone = "neutral" }: { children: ReactNode; tone?: "neutral" | State | "paperclip" | "brass" }) {
+export function Badge({ children, tone = "neutral" }: { children: ReactNode; tone?: "neutral" | State | "brass" }) {
   return <span className={cx("badge", `badge-${tone}`)}>{children}</span>;
 }
 

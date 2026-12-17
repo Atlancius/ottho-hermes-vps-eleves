@@ -1,11 +1,11 @@
 {
   "name": "ottho-hermes-vps",
-  "version": "1.4.1",
-  "description": "Parcours guidé Ottho : installe sur ton VPS (n'importe quel hébergeur, Ubuntu ou Debian ; options Hostinger) une organisation d'agents Hermes v1.0 Maître → cadres → équipe sur Telegram, sécurisée, vérifiée, avec Paperclip en option et l'interface Cockpit Hermes.",
+  "version": "2.0.0",
+  "description": "Parcours guidé Ottho : installe sur ton VPS (n'importe quel hébergeur, Ubuntu ou Debian, dont OVHcloud et Hostinger) une organisation d'agents Hermes v1.0 Maître → cadres → équipe sur Telegram, sécurisée, vérifiée, avec l'interface Cockpit Hermes.",
   "author": {
     "name": "Jeff Martini",
     "url": "https://github.com/Atlancius/ottho-hermes-vps-eleves"
   },
   "homepage": "https://github.com/Atlancius/ottho-hermes-vps-eleves",
-  "keywords": ["ottho", "hermes-agent", "vps", "hostinger", "telegram", "paperclip", "docker", "traefik", "securite"]
+  "keywords": ["ottho", "hermes-agent", "vps", "hostinger", "ovhcloud", "telegram", "docker", "traefik", "securite"]
 }

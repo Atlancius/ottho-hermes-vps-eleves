@@ -1,4 +1,4 @@
-# Cellule Hermes @@CELL_LABEL@@ — générée par le kit Ottho Hermes VPS. Ne pas éditer à la main :
+# Cellule Hermes @@CELL_LABEL@@, générée par le kit Ottho Hermes VPS. Ne pas éditer à la main :
 # modifier le plan puis relancer `ottho-hermes deploy`. Aucun secret ici (voir .env.dashboard, 600 root).
 name: cell-@@CELL@@
 services:

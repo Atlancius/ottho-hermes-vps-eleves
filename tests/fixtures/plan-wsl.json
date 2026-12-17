@@ -6,7 +6,7 @@
   "timezone": "Europe/Paris",
   "hermes": {
     "image": "nousresearch/hermes-agent",
-    "tag": "v1.0.3"
+    "tag": "v1.0.6"
   },
   "traefik": {
     "mode": "install"
@@ -97,11 +97,6 @@
       }
     }
   ],
-  "paperclip": {
-    "enabled": true,
-    "hostname": "paperclip-test",
-    "mem_limit_mb": 1600
-  },
   "cockpit": {
     "enabled": false
   },

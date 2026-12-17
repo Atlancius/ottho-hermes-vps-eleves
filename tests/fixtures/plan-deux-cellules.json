@@ -27,6 +27,5 @@
       "mission": "Proposer des brouillons de posts.", "reports_to": "maitre", "bot": true,
       "model": { "provider": "openrouter", "model": "fournisseur/modele-moyen" } }
   ],
-  "paperclip": { "enabled": true, "hostname": "paperclip-a1b2" },
   "cockpit": { "enabled": true, "hostname": "cockpit-a1b2", "native_hostname": "natif-a1b2" }
 }

@@ -53,8 +53,8 @@ ACTIONS = ("start", "stop", "restart")
 # Fonctions activables par `features`. Seules files, storage et notify portent des opérations dans
 # cette édition ; les autres noms restent acceptés (configurations communes aux éditions) mais
 # n'activent rien.
-FEATURES = ("paperclip", "files", "storage", "publication", "galaxy", "sas", "console", "heavy",
-            "alignment", "backups", "notify")
+FEATURES = ("files", "storage", "publication", "galaxy", "sas", "console", "heavy", "alignment",
+            "backups", "notify")
 DEFAULT_FEATURES = ("files", "storage", "notify")
 
 # Opération → fonction requise. Les opérations absentes de cette table forment le cœur (toujours actif).
@@ -819,8 +819,8 @@ def yaml_load(text: str, force_mini: bool = False):
 # Validation d'organisation.yaml (mêmes exigences que le hook team_perimeter.py, et plus)
 # --------------------------------------------------------------------------------------------
 
-ORG_ROLES = {"maitre", "cadre", "equipe", "perso", "systeme", "paperclip"}
-ORG_KINDS = {"hermes", "paperclip"}
+ORG_ROLES = {"maitre", "cadre", "equipe", "perso", "systeme"}
+ORG_KINDS = {"hermes"}
 ORG_STATUS = {"active", "sleeping"}
 ORG_ID_RE = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
 

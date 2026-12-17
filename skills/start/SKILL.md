@@ -1,10 +1,10 @@
 ---
 name: start
-description: Parcours guidé Ottho pour installer une organisation d'agents Hermes (v1.0.x) sur un VPS Ubuntu ou Debian de n'importe quel hébergeur en 8 phases avec reprise - analyse, cellules Docker, Maître → cadres → équipe, Telegram, sécurité, Paperclip, vérification, cockpit. Déclencheurs - installer Hermes sur mon VPS, mes agents sur Telegram, reprendre l'installation.
+description: Parcours guidé Ottho pour installer une organisation d'agents Hermes (v1.0.x) sur un VPS Ubuntu ou Debian de n'importe quel hébergeur en 7 phases avec reprise - analyse, cellules Docker, Maître → cadres → équipe, Telegram, sécurité, vérification, cockpit. Déclencheurs - installer Hermes sur mon VPS, mes agents sur Telegram, reprendre l'installation.
 argument-hint: "[reprendre | recommencer | phase N]"
 ---
 
-# Ottho Hermes VPS — parcours complet
+# Ottho Hermes VPS : parcours complet
 
 Tu guides une personne (apprenant Ottho, pas forcément technique) de son VPS nu à une organisation d'agents Hermes propre, sécurisée et vérifiée. Tutoiement. Une étape à la fois, validée avant la suivante. Elle peut dire STOP à tout moment.
 
@@ -29,9 +29,8 @@ Chaque phase applique le skill indiqué (outil Skill sous Claude Code ; sinon li
 | 3 | `organisation` | `ottho-hermes-vps:organisation` | Maître → cadres → équipe, missions, modèles ; `plan.json` validé |
 | 4 | `deploiement` | `ottho-hermes-vps:deploiement` | cellules en marche, secrets saisis, bots qui répondent |
 | 5 | `securite` | `ottho-hermes-vps:securite` | Traefik, pare-feu, fail2ban, SSH, mises à jour |
-| 6 | `paperclip` | `ottho-hermes-vps:paperclip` | Paperclip installé, ou refus noté |
-| 7 | `verification` | `ottho-hermes-vps:verification` | `verify` sans échec + test réel sur Telegram |
-| 8 | `cockpit` | `ottho-hermes-vps:cockpit` | interface Cockpit Hermes en ligne, compte créé |
+| 6 | `verification` | `ottho-hermes-vps:verification` | `verify` sans échec + test réel sur Telegram |
+| 7 | `cockpit` | `ottho-hermes-vps:cockpit` | interface Cockpit Hermes en ligne, compte créé |
 
 À tout moment : `ottho-hermes-vps:statut` (état du parcours), `ottho-hermes-vps:diagnostic` (constat du serveur en lecture seule, même sans terminal via les connecteurs), `ottho-hermes-vps:depannage` (en cas d'erreur). Après l'installation, toute modification passe par `ottho-hermes-vps:changement` (plan écrit et validé avant d'agir).
 
@@ -49,9 +48,10 @@ bash "<racine du plugin>/scripts/vps.sh" link
 
 **État** : lis `.ottho-hermes/state.json` dans le dossier courant (format : [etat.md](../../references/etat.md)).
 
-- **Absent** : annonce le parcours en 6 lignes maximum (les 8 phases, durée totale 1 h à 2 h, ce qu'il faut avoir sous la main : accès SSH au VPS Ubuntu 22.04+ ou Debian 12+ de n'importe quel hébergeur, Telegram sur le téléphone, une clé ou un abonnement de fournisseur de modèle ; un nom de domaine seulement pour le cockpit et Paperclip). Puis crée `.ottho-hermes/state.json` (`version: 1`, `created_at`, phase 1, `done: []`, `target`, `analysis` et `choices` vides : la cible est demandée en phase 1, ne recopie jamais les valeurs d'exemple de etat.md) et ajoute `.ottho-hermes/` au `.gitignore` si le dossier est un dépôt Git.
+- **Absent** : annonce le parcours en 6 lignes maximum (les 7 phases, durée totale 1 h à 2 h, ce qu'il faut avoir sous la main : accès SSH au VPS Ubuntu 22.04+ ou Debian 12+ de n'importe quel hébergeur, Telegram sur le téléphone, une clé ou un abonnement de fournisseur de modèle ; un nom de domaine seulement pour le cockpit). Puis crée `.ottho-hermes/state.json` (`version: 1`, `created_at`, phase 1, `done: []`, `target`, `analysis` et `choices` vides : la cible est demandée en phase 1, ne recopie jamais les valeurs d'exemple de etat.md) et ajoute `.ottho-hermes/` au `.gitignore` si le dossier est un dépôt Git.
 - **Présent** : affiche la phase courante et la dernière phase terminée, puis demande : reprendre, refaire une phase précise, ou recommencer (recommencer ne supprime rien sur le serveur : le kit est rejouable).
-- Argument `phase N` : saute à la phase N si les phases dont elle dépend sont faites (4 dépend de 1-3 ; 5 à 8 dépendent de 4).
+- **État d'une version 1.x du plugin** (`done` contient `paperclip`) : retire `paperclip` de `done` et recalcule `phase` = première phase du tableau absente de `done`. Si `analyse` est faite, propose `vps.sh upload` (installe le kit 2.0.0 sur le serveur, après accord), puis, si `deploiement` est fait, `vps.sh run deploy` et `vps.sh run cockpit` si le cockpit est installé. Paperclip n'est plus géré par le parcours : s'il tourne sur le serveur, il reste en place, intact (dis-le en une ligne).
+- Argument `phase N` : saute à la phase N si les phases dont elle dépend sont faites (4 dépend de 1-3 ; 5 à 7 dépendent de 4).
 
 ## Entre deux phases
 
@@ -61,4 +61,4 @@ bash "<racine du plugin>/scripts/vps.sh" link
 
 ## Fin du parcours
 
-Quand les 8 phases sont faites : donne le mode d'emploi court (parler au maître sur Telegram, ouvrir le cockpit, relancer `verify` après chaque changement, mettre à jour avec `vps.sh run deploy --update-images` après lecture des notes de version). Rappelle les sauvegardes (instantané hPanel ou fournisseur) et que les secrets restent sur le serveur.
+Quand les 7 phases sont faites : donne le mode d'emploi court (parler au maître sur Telegram, ouvrir le cockpit, relancer `verify` après chaque changement, mettre à jour avec `vps.sh run deploy --update-images` après lecture des notes de version). Rappelle les sauvegardes (instantané hPanel ou fournisseur) et que les secrets restent sur le serveur.

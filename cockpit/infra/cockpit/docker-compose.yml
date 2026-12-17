@@ -24,14 +24,10 @@ services:
       COCKPIT_FEATURES: ${COCKPIT_FEATURES:-}
       COCKPIT_TOTP_ISSUER: ${COCKPIT_TOTP_ISSUER:-Cockpit Hermes}
       COCKPIT_ORG_CHECK_AT: ${COCKPIT_ORG_CHECK_AT:-07:30}
-      COCKPIT_PAPERCLIP_URL: ${COCKPIT_PAPERCLIP_URL:-}
-      COCKPIT_PAPERCLIP_HOST: ${COCKPIT_PAPERCLIP_HOST:-}
-      COCKPIT_PAPERCLIP_COMPANY: ${COCKPIT_PAPERCLIP_COMPANY:-}
-      COCKPIT_PAPERCLIP_KEY_FILE: /run/secrets/paperclip.env
       COCKPIT_TRUST_PROXY: "1"
     volumes:
       - ./data:/data
-      # cells.json (obligatoire) et paperclip.env (facultatif), lisibles par l'uid 10050 seulement.
+      # cells.json (obligatoire), lisible par l'uid 10050 seulement.
       - ./secrets:/run/secrets:ro
       - /run/cockpit-hostd:/run/cockpit-hostd
     networks:

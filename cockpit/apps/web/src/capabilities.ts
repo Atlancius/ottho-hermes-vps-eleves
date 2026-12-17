@@ -4,7 +4,7 @@
 import { useSyncExternalStore } from "react";
 import { api } from "./api";
 
-export const FEATURES = ["paperclip", "files", "storage", "publication", "galaxy", "sas", "console", "heavy", "alignment", "backups", "notify"] as const;
+export const FEATURES = ["files", "storage", "publication", "galaxy", "sas", "console", "heavy", "alignment", "backups", "notify"] as const;
 export type Feature = (typeof FEATURES)[number];
 export type Capabilities = Record<Feature, boolean>;
 

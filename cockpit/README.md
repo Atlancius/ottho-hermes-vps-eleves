@@ -1,6 +1,6 @@
 # Cockpit Hermes — édition apprenant
 
-Cockpit web pour voir et piloter un système d'agents [Hermes Agent](https://github.com/NousResearch/hermes-agent) installé sur ton VPS : 1 à 8 **cellules** Hermes (conteneurs `hermes-<cellule>`), un **Maître** qui délègue à des **cadres** et à leurs **équipes**, et, si tu l'utilises, **Paperclip**.
+Cockpit web pour voir et piloter un système d'agents [Hermes Agent](https://github.com/NousResearch/hermes-agent) installé sur ton VPS : 1 à 8 **cellules** Hermes (conteneurs `hermes-<cellule>`), un **Maître** qui délègue à des **cadres** et à leurs **équipes**.
 
 Ce document est le **contrat d'installation** suivi par le plugin Claude Code `ottho-hermes-vps`. Contrat d'API détaillé : `docs/architecture/contrat-api.md`.
 
@@ -42,10 +42,6 @@ Ce document est le **contrat d'installation** suivi par le plugin Claude Code `o
 - Sans `token` (Hermes < 1.0), le gateway signe pour chaque requête un jeton HMAC de 60 s avec `key_hex` (claims `sub`, `jti`, `sid`, `kind`, `exp`). Le navigateur ne voit jamais ces secrets.
 - Contrôle : `docker exec cockpit-gateway bun src/cli.ts cells-check` (code HTTP de `/api/profiles` par cellule, 200 attendu).
 
-### `secrets/paperclip.env` (facultatif)
-
-`PAPERCLIP_COCKPIT_API_KEY=<clé de board Paperclip>`. Sans ce fichier, ou sans `COCKPIT_PAPERCLIP_URL`, Paperclip reste désactivé.
-
 ### `.env` du dossier `infra/cockpit/` (modèle `.env.example`)
 
 | Variable | Défaut | Rôle |
@@ -56,7 +52,6 @@ Ce document est le **contrat d'installation** suivi par le plugin Claude Code `o
 | `COCKPIT_BUS_NETWORK` | `cockpit-bus` | Réseau Docker externe partagé avec les cellules |
 | `COCKPIT_IP` | `172.31.20.2` | Adresse fixe du gateway sur ce réseau |
 | `COCKPIT_FEATURES` | vide | Fonctions (voir ci-dessous) |
-| `COCKPIT_PAPERCLIP_URL` / `_HOST` / `_COMPANY` | vides | URL interne de Paperclip, nom d'hôte public, identifiant de company ; vide = désactivé |
 | `TRAEFIK_ENTRYPOINT` | `websecure` | Point d'entrée HTTPS de Traefik |
 | `TRAEFIK_CERTRESOLVER` | `letsencrypt` | Résolveur de certificats |
 | `COCKPIT_TRAEFIK_NETWORK` | vide | Vide = Traefik en mode réseau hôte (Traefik du catalogue Hostinger) ; sinon nom du réseau Docker de Traefik (ex. `traefik-proxy`) et utiliser le fichier `docker-compose.traefik-net.yml` |
@@ -66,10 +61,10 @@ Ce document est le **contrat d'installation** suivi par le plugin Claude Code `o
 
 ### Fonctions (`COCKPIT_FEATURES`)
 
-Liste séparée par des virgules parmi `paperclip, files, storage, publication, galaxy, sas, console, heavy, alignment, backups, notify`.
+Liste séparée par des virgules parmi `files, storage, publication, galaxy, sas, console, heavy, alignment, backups, notify`.
 
-- **Vide (défaut)** : `files,storage`, plus `paperclip` si `COCKPIT_PAPERCLIP_URL` est défini, plus `notify` si cockpit-hostd signale un bot Telegram configuré.
-- Fonctions livrées dans cette édition : `paperclip` (page Paperclip), `files` (explorateur, corbeille, mémoire des agents), `storage` (occupation disque, nettoyages guidés), `notify` (messages Telegram via hostd). Les autres noms sont acceptés mais restent inactifs.
+- **Vide (défaut)** : `files,storage`, plus `notify` si cockpit-hostd signale un bot Telegram configuré.
+- Fonctions livrées dans cette édition : `files` (explorateur, corbeille, mémoire des agents), `storage` (occupation disque, nettoyages guidés), `notify` (messages Telegram via hostd). Les autres noms sont acceptés mais restent inactifs.
 - Une fonction coupée disparaît du menu, de l'accueil, de la palette de commandes et des anomalies ; ses routes répondent `501 {"error":"disabled"}`. `GET /api/capabilities` (connecté) renvoie l'état de chaque fonction.
 
 ## Construire et déployer
@@ -111,7 +106,7 @@ cd apps/hostd && python -m unittest discover -s tests && python -m py_compile co
 cd infra/hooks && HOOK=team_perimeter.py ORG=../org/organisation.example.yaml sh test_team_perimeter.sh
 ```
 
-Mode démo du client (données fictives, aucune action réelle), sur un hôte local uniquement : `cd apps/web && bun run dev`, puis `http://localhost:5173/?mock=1`. Paramètres : `&mockcells=1..8` (nombre de cellules, 3 par défaut), `&mockfeatures=files,storage,paperclip,notify` (ou `none`).
+Mode démo du client (données fictives, aucune action réelle), sur un hôte local uniquement : `cd apps/web && bun run dev`, puis `http://localhost:5173/?mock=1`. Paramètres : `&mockcells=1..8` (nombre de cellules, 3 par défaut), `&mockfeatures=files,storage,notify` (ou `none`).
 
 ## Sécurité, en bref
 

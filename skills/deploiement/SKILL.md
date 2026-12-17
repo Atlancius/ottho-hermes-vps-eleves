@@ -3,7 +3,7 @@ name: deploiement
 description: Phase 4 du parcours Ottho Hermes VPS - envoie le plan, prépare le socle Docker, déploie les cellules Hermes et l'organisation (profils, SOUL, garde-fous, hook, Kanban, liens peer), fait saisir les secrets par la personne puis teste les bots Telegram pour de vrai. Déclencheurs - déployer mes agents, installer les cellules, phase 4.
 ---
 
-# Phase 4 — Déploiement propre sur le VPS
+# Phase 4 : déploiement propre sur le VPS
 
 Règles : [regles.md](../../references/regles.md). Prérequis : phases 1 à 3 faites, `.ottho-hermes/plan.json` valide. Toutes les commandes passent par `bash .ottho-hermes/vps` (raccourci ci-dessous : `vps.sh`).
 

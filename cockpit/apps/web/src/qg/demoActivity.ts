@@ -35,7 +35,7 @@ function scenarios(org: Org | undefined): Scenario[] {
   let n = 0;
   const task = () => TASKS[n++ % TASKS.length];
 
-  // Le Maître confie une tâche à chaque cadre (et aux agents Paperclip).
+  // Le Maître confie une tâche à chaque cadre.
   for (const c of cadres) if (maitre) out.push({ from: maitre.id, to: c.id, kind: "kanban", title: task() });
   // Chaque chef d'équipe confie une tâche à ses membres ; les membres se relisent entre eux.
   for (const t of org?.teams ?? []) {

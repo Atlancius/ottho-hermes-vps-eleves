@@ -39,7 +39,7 @@ export function writeEffectsPref(on: boolean): void {
 type Props = {
   views: AgentView[];
   teams: Team[];
-  /** Zones à dessiner (cellules du registre, atelier, hors cellule), voir buildZones. */
+  /** Zones à dessiner (cellules du registre, hors cellule), voir buildZones. */
   zones: ZoneSpec[];
   now: number;
   onSelect: (agentId: string) => void;
@@ -160,7 +160,7 @@ export function QgScene({ views, teams, zones, now, onSelect, links = NO_LINKS, 
             <span className="qg-label-name">{hv.name}</span>
             <span className="qg-label-meta">
               <span className="qg-swatch" style={{ background: STATE_TONE[hv.state] }} />
-              {AGENT_STATE_LABEL[hv.state]} · {hv.kind === "paperclip" ? "Paperclip" : ROLE_LABEL[hv.role]} · vu {ago(hv.asOf, now)}
+              {AGENT_STATE_LABEL[hv.state]} · {ROLE_LABEL[hv.role]} · vu {ago(hv.asOf, now)}
             </span>
             {hv.task && <span className="qg-label-task">{hv.task}</span>}
           </>

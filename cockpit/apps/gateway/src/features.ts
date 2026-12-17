@@ -1,14 +1,13 @@
 import { env } from "./config";
 import { hostd } from "./hostd";
-import { paperclipEnabled } from "./paperclip";
 
 // Fonctions activables (COCKPIT_FEATURES, liste séparée par des virgules).
-// Défaut si la variable est absente ou vide : files, storage, + paperclip si COCKPIT_PAPERCLIP_URL est défini,
-// + notify si cockpit-hostd signale un bot Telegram configuré.
-export const FEATURES = ["paperclip", "files", "storage", "publication", "galaxy", "sas", "console", "heavy", "alignment", "backups", "notify"] as const;
+// Défaut si la variable est absente ou vide : files, storage, + notify si cockpit-hostd signale un bot
+// Telegram configuré.
+export const FEATURES = ["files", "storage", "publication", "galaxy", "sas", "console", "heavy", "alignment", "backups", "notify"] as const;
 export type Feature = (typeof FEATURES)[number];
 /** Fonctions livrées dans cette édition ; les autres noms sont acceptés mais restent toujours désactivés. */
-export const AVAILABLE: ReadonlySet<Feature> = new Set<Feature>(["paperclip", "files", "storage", "notify"]);
+export const AVAILABLE: ReadonlySet<Feature> = new Set<Feature>(["files", "storage", "notify"]);
 
 const isFeature = (s: string): s is Feature => (FEATURES as readonly string[]).includes(s);
 
@@ -29,18 +28,12 @@ const explicit = parseFeatureList(env.COCKPIT_FEATURES);
 let telegram = false;
 
 /** Fonctions effectivement actives (demandées, livrées et utilisables). */
-export function resolveFeatures(list: Set<Feature> | null, ctx: { paperclipConfigured: boolean; telegram: boolean }): Set<Feature> {
-  const wanted = list ?? new Set<Feature>(["files", "storage", ...(ctx.paperclipConfigured ? ["paperclip" as const] : []), ...(ctx.telegram ? ["notify" as const] : [])]);
-  const out = new Set<Feature>();
-  for (const f of wanted) {
-    if (!AVAILABLE.has(f)) continue;
-    if (f === "paperclip" && !ctx.paperclipConfigured) continue;
-    out.add(f);
-  }
-  return out;
+export function resolveFeatures(list: Set<Feature> | null, ctx: { telegram: boolean }): Set<Feature> {
+  const wanted = list ?? new Set<Feature>(["files", "storage", ...(ctx.telegram ? ["notify" as const] : [])]);
+  return new Set([...wanted].filter((f) => AVAILABLE.has(f)));
 }
 
-let active = resolveFeatures(explicit, { paperclipConfigured: paperclipEnabled(), telegram });
+let active = resolveFeatures(explicit, { telegram });
 
 export function enabled(f: Feature): boolean { return active.has(f); }
 
@@ -52,14 +45,13 @@ export function capabilities(): Record<Feature, boolean> {
 export async function refreshFeatures(): Promise<void> {
   const r = await hostd<{ telegram?: boolean }>("capabilities", {}, 5_000);
   telegram = r.ok && r.data?.telegram === true;
-  active = resolveFeatures(explicit, { paperclipConfigured: paperclipEnabled(), telegram });
+  active = resolveFeatures(explicit, { telegram });
 }
 
 /** Préfixes d'API par fonction : une fonction coupée répond 501 {error:"disabled"}. */
 export const ROUTE_FEATURES: Array<[RegExp, Feature]> = [
   [/^\/api\/(files|trash)(\/|$)/, "files"],
   [/^\/api\/storage(\/|$)/, "storage"],
-  [/^\/api\/paperclip(\/|$)/, "paperclip"],
   [/^\/api\/publication(\/|$)/, "publication"],
   [/^\/api\/galaxy(\/|$)/, "galaxy"],
   [/^\/api\/sas(\/|$)/, "sas"],

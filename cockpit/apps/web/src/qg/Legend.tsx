@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { AgentState } from "../types";
 import { AGENT_STATE_LABEL } from "../util";
-import { FELT_VARIANTS, STATE_TONE } from "./constants";
+import { STATE_TONE } from "./constants";
 import type { ZoneSpec } from "./layout";
 
 const STATE_HINT: Record<AgentState, string> = {
@@ -48,24 +48,12 @@ function QgLegendBody({ zones, freshness, counts, demo, effects, live }: { zones
         ))}
       </ul>
       <ul className="qg-legend-cells">
-        {zones
-          .filter((z) => z.style !== "atelier")
-          .map((z) => (
-            <li key={z.id}>
-              <span className="qg-swatch qg-swatch-sq" style={{ background: z.color }} aria-hidden="true" />
-              {z.label}
-            </li>
-          ))}
-        {zones.some((z) => z.style === "atelier") && (
-          <li>
-            <span className="qg-felt" aria-hidden="true">
-              {FELT_VARIANTS.map((f) => (
-                <span key={f.id} className="qg-swatch qg-swatch-sq" style={{ background: f.body }} />
-              ))}
-            </span>
-            Paperclip (feutrine)
+        {zones.map((z) => (
+          <li key={z.id}>
+            <span className="qg-swatch qg-swatch-sq" style={{ background: z.color }} aria-hidden="true" />
+            {z.label}
           </li>
-        )}
+        ))}
       </ul>
       {(demo || effects) && (
         <div className="qg-legend-toggles">

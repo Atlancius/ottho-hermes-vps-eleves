@@ -6,7 +6,7 @@ import { AppearanceRow, AppearanceSection } from "../components/AppearancePicker
 import { useAppearance } from "../appearance";
 import { Avatar, agentStateOf } from "../components/Avatar";
 import { hasFeature } from "../capabilities";
-import { cellColor, cellLabel, isKnownCell, PAPERCLIP_COLOR, useCells } from "../cells";
+import { cellColor, cellLabel, isKnownCell, useCells } from "../cells";
 import { IconChat, IconChevronRight, IconExternal, IconPlus, IconTelegram } from "../components/icons";
 import { useShell } from "../components/Layout";
 import { AgentDot, Badge, CellChip, EmptyState, ErrorNote, Eyebrow, FilterPills, Loading, PageHeader, Pill, Skeleton, Tabs, TechDetails } from "../components/ui";
@@ -16,14 +16,12 @@ import { useApi, useNow } from "../hooks";
 import type { Agent, AgentDetail, AgentState, Org } from "../types";
 import { AGENT_STATE_LABEL, ago, cx, fmtDate, nativeLink, originLabel, ROLE_LABEL } from "../util";
 
-/** Identifiant de cellule, « paperclip » ou « all ». */
+/** Identifiant de cellule ou « all ». */
 type CellFilter = string;
 type StateFilter = "all" | AgentState;
 
 function inCell(a: Agent, f: CellFilter): boolean {
-  if (f === "all") return true;
-  if (f === "paperclip") return a.kind === "paperclip";
-  return a.kind !== "paperclip" && a.cell === f;
+  return f === "all" || a.cell === f;
 }
 
 function AgentCard({ agent, dim, compact, accent }: { agent: Agent; dim?: boolean; compact?: boolean; accent?: boolean }) {
@@ -56,7 +54,7 @@ export function AgentsPage() {
   const [params, setParams] = useSearchParams();
   const raw = params.get("cell");
   const cells = useCells();
-  const cellF: CellFilter = raw === "paperclip" || isKnownCell(raw) ? (raw as CellFilter) : "all";
+  const cellF: CellFilter = isKnownCell(raw) ? raw : "all";
   const rawS = params.get("etat");
   const stateF: StateFilter = ["working", "idle", "sleeping", "error", "unknown"].includes(rawS ?? "") ? (rawS as AgentState) : "all";
   const [wizard, setWizard] = useState(params.get("nouveau") === "1");
@@ -107,7 +105,6 @@ export function AgentsPage() {
               items={[
                 { id: "all", label: "Toutes", count: agents.length },
                 ...cells.map((c) => ({ id: c.id, label: c.label, count: agents.filter((a) => inCell(a, c.id)).length, color: c.color })),
-                ...(agents.some((a) => a.kind === "paperclip") ? [{ id: "paperclip", label: "Paperclip", count: agents.filter((a) => a.kind === "paperclip").length, color: PAPERCLIP_COLOR }] : []),
               ]}
             />
             <FilterPills
@@ -125,7 +122,7 @@ export function AgentsPage() {
           ) : (
             <AppearanceBoard agents={agents.filter((a) => inCell(a, cellF) && (stateF === "all" || agentStateOf(a) === stateF))} />
           )}
-          <AgentWizard open={wizard} onClose={() => { setWizard(false); setParam("nouveau", null); void reload(); }} org={data} initialCell={cellF !== "all" && cellF !== "paperclip" ? cellF : undefined} />
+          <AgentWizard open={wizard} onClose={() => { setWizard(false); setParam("nouveau", null); void reload(); }} org={data} initialCell={cellF !== "all" ? cellF : undefined} />
         </>
       )}
     </div>
@@ -174,9 +171,8 @@ function OrgSkeleton() {
 
 function orgSummary(agents: Agent[], nCells: number): string {
   const hermes = agents.filter((a) => a.kind === "hermes").length;
-  const pc = agents.filter((a) => a.kind === "paperclip").length;
   const where = `${hermes} Hermes répartis dans ${nCells} cellule${nCells > 1 ? "s" : ""}`;
-  return `${agents.length} agent${agents.length > 1 ? "s" : ""} : ${where}${pc ? ` et ${pc} dans l'atelier Paperclip` : ""}.`;
+  return `${agents.length} agent${agents.length > 1 ? "s" : ""} : ${where}.`;
 }
 
 function OrgView({ org, dim }: { org: Org; dim: (a: Agent) => boolean }) {
@@ -200,7 +196,7 @@ function OrgView({ org, dim }: { org: Org; dim: (a: Agent) => boolean }) {
       if (members.length) teams.set(lead.id, members.sort((a, b) => a.name.localeCompare(b.name, "fr")));
     }
     const sortAgents = (l: Agent[]) => [...l].sort((a, b) => Number(a.status === "sleeping") - Number(b.status === "sleeping") || (teams.get(b.id)?.length ?? 0) - (teams.get(a.id)?.length ?? 0) || a.name.localeCompare(b.name, "fr"));
-    const columns = [...cells.map((c) => c.id), "paperclip"].map((c) => ({ id: c, agents: sortAgents(directs.filter((a) => (c === "paperclip" ? a.kind === "paperclip" : a.kind !== "paperclip" && a.cell === c))) })).filter((c) => c.agents.length);
+    const columns = cells.map((c) => ({ id: c.id, agents: sortAgents(directs.filter((a) => a.cell === c.id)) })).filter((c) => c.agents.length);
     const perso = agents.filter((a) => a.role === "perso" && !placed.has(a.id));
     perso.forEach((a) => placed.add(a.id));
     const systeme = agents.filter((a) => a.role === "systeme" && !placed.has(a.id));
@@ -241,11 +237,11 @@ function OrgView({ org, dim }: { org: Org; dim: (a: Agent) => boolean }) {
         {columns.length > 0 && <div className="org-bus" aria-hidden="true" />}
         <div className="org-columns">
           {columns.map((c) => {
-            const color = c.id === "paperclip" ? PAPERCLIP_COLOR : cellColor(c.id);
+            const color = cellColor(c.id);
             return (
               <div key={c.id} className="org-col" style={{ "--cell": color } as CSSProperties}>
                 <div className="org-col-head">
-                  {c.id === "paperclip" ? <span className="chip-cell cell-paperclip">Atelier Paperclip</span> : <CellChip cell={c.id} />}
+                  <CellChip cell={c.id} />
                   <span className="faint small">{c.agents.length}</span>
                 </div>
                 <ul className="org-list">
@@ -390,7 +386,7 @@ export function AgentDetailPage() {
   const cell = a.kind === "hermes" ? a.cell : undefined;
   const isHermes = a.kind === "hermes" && !!cell && !!a.profile;
   const profile = a.profile ?? "";
-  const color = cell ? cellColor(cell) : PAPERCLIP_COLOR;
+  const color = cellColor(cell);
   const natives = cell
     ? [
         { label: "Conversation native", path: `/chat?profile=${encodeURIComponent(profile)}` },
@@ -421,14 +417,14 @@ export function AgentDetailPage() {
         <div className="stack-sm agent-hero-main">
           <Eyebrow dot={color}>
             {ROLE_LABEL[a.role]}
-            {cell ? ` · cellule ${cellLabel(cell)}` : a.kind === "paperclip" ? " · atelier Paperclip" : ""}
+            {cell ? ` · cellule ${cellLabel(cell)}` : ""}
           </Eyebrow>
           <h1 className="hero-title">{a.name}</h1>
           <div className="row-wrap">
             <span className={cx("state-pill", `st-${state}`)}>
               <AgentDot state={state} /> {AGENT_STATE_LABEL[state]}
             </span>
-            {a.kind === "paperclip" ? <Badge tone="paperclip">Paperclip</Badge> : <CellChip cell={cell} />}
+            <CellChip cell={cell} />
             <span className="mono faint small">{a.id}</span>
             {a.details.model && <Badge>{a.details.model}</Badge>}
             {a.bot && (
@@ -537,12 +533,6 @@ export function AgentDetailPage() {
                     <dd className="mono">{a.profile}</dd>
                   </>
                 )}
-                {a.paperclip_id && (
-                  <>
-                    <dt>Identifiant Paperclip</dt>
-                    <dd className="mono small">{a.paperclip_id}</dd>
-                  </>
-                )}
                 <dt>Modèle</dt>
                 <dd className="mono small">{a.details.model ?? "inconnu"}</dd>
                 <dt>Canal Telegram</dt>
@@ -555,7 +545,7 @@ export function AgentDetailPage() {
 
           <AppearanceSection agent={a} accent={color} />
 
-          {(natives.length > 0 || a.kind === "paperclip") && (
+          {natives.length > 0 && (
             <section className="section" aria-labelledby="natifs">
               <h2 className="h3" id="natifs">
                 Écrans natifs
@@ -568,12 +558,6 @@ export function AgentDetailPage() {
                       <IconExternal size={14} />
                     </Link>
                   ))}
-                {a.kind === "paperclip" && (
-                  <Link className="native-tile" to="/paperclip">
-                    <span>Pilotage Paperclip</span>
-                    <IconChevronRight size={14} />
-                  </Link>
-                )}
               </div>
             </section>
           )}

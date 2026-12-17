@@ -48,8 +48,8 @@ class DetectionHostinger(unittest.TestCase):
         self.analyse = load_step("analyse")
         self.analyse.read = lambda path, default="": ""   # ni DMI ni fichiers lus
 
-    def test_paperclip_installe_par_le_kit_ne_prouve_rien(self):
-        dock = {"containers": [{"image": "ghcr.io/hostinger/hvps-paperclip@sha256:abc", "compose_dir": "/docker/paperclip"}]}
+    def test_image_hostinger_installee_par_le_kit_ne_prouve_rien(self):
+        dock = {"containers": [{"image": "ghcr.io/hostinger/hvps-hermes-agent@sha256:abc", "compose_dir": "/docker/cells/organisation"}]}
         r = self.analyse.hostinger(dock, "203.0.113.5", "vps.example.net", "srv12345")
         self.assertFalse(r["detected"])
         self.assertEqual(r["weak_signals"], ["hostname srvNNNN"])

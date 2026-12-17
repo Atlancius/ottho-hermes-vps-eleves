@@ -24,7 +24,7 @@ const q = (v: unknown): string => {
   return /^[a-z0-9][a-z0-9_.-]*$/i.test(s) && !/^(null|true|false|yes|no|on|off|~)$/i.test(s) && !/^\d/.test(s) ? s : JSON.stringify(s);
 };
 const flow = (o: AnyObj, keys: string[]) => "{" + keys.filter((k) => o[k] !== undefined).map((k) => `${k}: ${Array.isArray(o[k]) ? "[" + o[k].map(q).join(", ") + "]" : q(o[k])}`).join(", ") + "}";
-const AGENT_KEYS = ["id", "kind", "cell", "profile", "paperclip_id", "role", "name", "status", "reports_to", "bot", "chat", "note"];
+const AGENT_KEYS = ["id", "kind", "cell", "profile", "role", "name", "status", "reports_to", "bot", "chat", "note"];
 
 export function orgToYaml(org: AnyObj): string {
   const lines = [

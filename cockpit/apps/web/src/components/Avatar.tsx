@@ -2,22 +2,18 @@ import type { CSSProperties } from "react";
 import { modelOf, useAppearance, type RobotModel } from "../appearance";
 import { kitSrc, kitSrcSet, type KitRobot } from "../design/kit";
 import type { Agent } from "../types";
-import { cellColor, PAPERCLIP_COLOR } from "../cells";
+import { cellColor } from "../cells";
 import { AGENT_STATE_LABEL, cx } from "../util";
 
 // Le robot de chaque agent vient de l'apparence (src/appearance.ts) : choix fait dans la fiche agent ou la page Agents,
 // sinon la règle par défaut (Maître et cadres → M01, autres → M02). Même store que le QG 3D : un changement se voit partout.
-// La couleur de l'anneau reste celle de la cellule (identité), ou la sauge de Paperclip.
+// La couleur de l'anneau reste celle de la cellule (identité).
 
-type AvatarAgent = Pick<Agent, "id" | "role" | "kind" | "status"> & { cell?: string; live?: Agent["live"]; name?: string };
+type AvatarAgent = Pick<Agent, "id" | "role" | "status"> & { cell?: string; live?: Agent["live"]; name?: string };
 
 /** Robot d'un agent hors composant React (instantané du store) ; dans un composant, préférer `useAppearance().modelOf`. */
-export function robotFor(a: Pick<Agent, "id" | "role" | "kind">): KitRobot {
+export function robotFor(a: Pick<Agent, "id" | "role">): KitRobot {
   return modelOf(a);
-}
-
-export function ringOf(a: Pick<AvatarAgent, "kind" | "cell">): string {
-  return a.kind === "paperclip" ? PAPERCLIP_COLOR : cellColor(a.cell);
 }
 
 export function agentStateOf(a: Pick<Agent, "status"> & { live?: Agent["live"] }) {
@@ -40,7 +36,7 @@ export function Avatar({ agent, size = 40, showState = true }: { agent: AvatarAg
   const robot = appearance.modelOf(agent);
   const state = agentStateOf(agent);
   return (
-    <span className={cx("avatar", `avatar-${robot}`, agent.status === "sleeping" && "avatar-sleep")} style={{ "--ring": ringOf(agent), "--size": `${size}px` } as CSSProperties}>
+    <span className={cx("avatar", `avatar-${robot}`, agent.status === "sleeping" && "avatar-sleep")} style={{ "--ring": cellColor(agent.cell), "--size": `${size}px` } as CSSProperties}>
       <span className="avatar-clip">
         <img src={kitSrc(robot, "buste", size)} srcSet={kitSrcSet(robot, "buste")} sizes={`${size}px`} alt="" loading="lazy" decoding="async" draggable={false} width={size} height={size} />
       </span>

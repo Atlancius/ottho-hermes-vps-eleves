@@ -1,4 +1,4 @@
-// Mode démo, suite : consignes (SOUL), fichiers, corbeille, stockage et pilotage Paperclip.
+// Mode démo, suite : consignes (SOUL), fichiers, corbeille et stockage.
 // Chargé uniquement par mock.ts (donc jamais hors démo) ; les zones suivent les cellules de la démo.
 
 import type { Method } from "./api";
@@ -21,7 +21,6 @@ function fakeSha(t: string): string {
   }
   return out;
 }
-const hex32 = () => Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16)).join("");
 
 // ---------------------------------------------------------------------------
 // Système de fichiers en mémoire : une zone par cellule (/docker/cells/<id>/data)
@@ -93,33 +92,6 @@ function zoneInfo(z: string) {
 const souls = new Map<string, string>();
 const soulOf = (id: string) => souls.get(id) ?? `# SOUL — ${id}\n\nTu es un agent de ce système Hermes.\n- Tu réponds en français.\n- Tu n'envoies rien à l'extérieur sans validation.\n`;
 let storagePolls = 0;
-
-/** Identifiants Paperclip des agents de la démo (repris par l'organisation dans mock.ts). */
-export const PC_IDS = {
-  prospection: "b37d26b6-1391-4c3a-803b-956425eb1f14",
-  analyste: "37f7b962-5e4d-44da-affe-833489b5f7c1",
-};
-export const pcAgents = [
-  { id: PC_IDS.prospection, name: "Prospection", status: "running", lastHeartbeatAt: now() - 6 * MIN },
-  { id: PC_IDS.analyste, name: "Analyste", status: "idle", lastHeartbeatAt: now() - 3 * 3_600_000 },
-];
-export const pcIssues = [
-  { id: "4f0c2a6e-1111-4c3a-803b-000000000041", identifier: "PRO-41", title: "Relancer les contacts de la semaine 42", status: "in_progress", priority: "high", assigneeAgentId: PC_IDS.prospection, description: "Relancer les 12 contacts intéressés avec le modèle validé." },
-  { id: "4f0c2a6e-1111-4c3a-803b-000000000039", identifier: "ANA-39", title: "Rapport mensuel d'activité", status: "todo", priority: "medium", assigneeAgentId: PC_IDS.analyste, description: "" },
-  { id: "4f0c2a6e-1111-4c3a-803b-000000000035", identifier: "PRO-35", title: "Nettoyer la liste de contacts", status: "done", priority: "low", assigneeAgentId: PC_IDS.prospection, description: "" },
-];
-const pcComments = new Map<string, Array<{ id: string; body: string; authorAgentId?: string; authorUserId?: string; createdAt: string }>>([
-  [pcIssues[0].id, [{ id: "c1", body: "Premier lot de 6 relances envoyé.", authorAgentId: PC_IDS.prospection, createdAt: new Date(now() - 50 * MIN).toISOString() }]],
-]);
-const pcApprovals = [
-  { id: "9a8b7c6d-2222-4c3a-803b-000000000001", type: "hire_agent", title: "Recruter un agent « Relance clients »", status: "pending", createdAt: new Date(now() - 2 * 3_600_000).toISOString(), payload: { name: "Relance clients", budgetMonthlyUsd: 15 } },
-  { id: "9a8b7c6d-2222-4c3a-803b-000000000002", type: "budget", title: "Hausse de budget Prospection", status: "approved", createdAt: new Date(now() - 30 * 3_600_000).toISOString() },
-];
-const pcRoutines = [{ id: "7e6d5c4b-3333-4c3a-803b-000000000001", title: "Veille contacts quotidienne", cronExpression: "0 7 * * *", assigneeAgentId: PC_IDS.prospection, status: "active" }];
-export const pcRuns = [
-  { id: "5d4c3b2a-4444-4c3a-803b-000000000882", agentId: PC_IDS.prospection, status: "succeeded", startedAt: new Date(now() - 6 * MIN).toISOString(), invocationSource: "timer" },
-  { id: "5d4c3b2a-4444-4c3a-803b-000000000881", agentId: PC_IDS.analyste, status: "failed", startedAt: new Date(now() - 3 * 3_600_000).toISOString(), invocationSource: "on_demand" },
-];
 
 // ---------------------------------------------------------------------------
 
@@ -286,53 +258,6 @@ export function routeL6(method: Method, url: URL, body: unknown, needTotp: () =>
     audit("cleanup_run", items.join(","));
     return ok({ ok: true, freedBytes: items.length * 512 * 1024 ** 2, results: items.map((id) => ({ id, ok: true })) });
   }
-
-  // ----- Paperclip -----
-  if ((m = p.match(/^\/api\/paperclip\/agents\/([0-9a-f-]{36})\/(pause|resume|wakeup|clear-error)$/)) && method === "POST") {
-    if (m[2] === "pause") {
-      const t = needTotp();
-      if (t) return t;
-    }
-    const a = pcAgents.find((x) => x.id === m![1]);
-    if (!a) return err(404, "not_found", "Agent Paperclip inconnu.");
-    a.status = m[2] === "pause" ? "paused" : m[2] === "wakeup" ? "running" : "idle";
-    audit(`paperclip.${m[2]}`, a.name);
-    return ok({ ok: true });
-  }
-  if (p === "/api/paperclip/issues" && method === "POST") {
-    if (String(b.title ?? "").length < 3) return err(400, "invalid", "Titre requis (3–200 car.).");
-    const n = pcIssues.length + 40;
-    const issue = { id: `4f0c2a6e-1111-4c3a-803b-0000000000${n}`, identifier: `PRO-${n}`, title: String(b.title), status: "todo", priority: String(b.priority ?? "medium"), assigneeAgentId: String(b.assigneeAgentId ?? ""), description: String(b.description ?? "") };
-    pcIssues.unshift(issue);
-    return ok(issue);
-  }
-  if ((m = p.match(/^\/api\/paperclip\/issues\/([0-9a-f-]{36})$/))) {
-    const issue = pcIssues.find((x) => x.id === m![1]);
-    if (!issue) return err(404, "not_found", "Tâche introuvable.");
-    if (method === "GET") return ok({ issue, comments: pcComments.get(issue.id) ?? [], approvals: [] });
-    if (method === "PATCH") {
-      Object.assign(issue, Object.fromEntries(Object.entries(b).filter(([k]) => ["status", "priority", "assigneeAgentId", "title"].includes(k)).map(([k, v]) => [k, v ?? ""])));
-      return ok(issue);
-    }
-  }
-  if ((m = p.match(/^\/api\/paperclip\/issues\/([0-9a-f-]{36})\/comments$/)) && method === "POST") {
-    const list = pcComments.get(m[1]) ?? [];
-    list.push({ id: hex32(), body: String(b.body ?? ""), authorUserId: "eleve (cockpit)", createdAt: new Date().toISOString() });
-    pcComments.set(m[1], list);
-    return ok({ ok: true });
-  }
-  if (p === "/api/paperclip/approvals") return ok(pcApprovals);
-  if ((m = p.match(/^\/api\/paperclip\/approvals\/([0-9a-f-]{36})\/(approve|reject|request-revision)$/)) && method === "POST") {
-    const t = needTotp();
-    if (t) return t;
-    const a = pcApprovals.find((x) => x.id === m![1]);
-    if (!a) return err(404, "not_found", "Approbation inconnue.");
-    a.status = m[2] === "approve" ? "approved" : m[2] === "reject" ? "rejected" : "revision_requested";
-    return ok({ ok: true });
-  }
-  if (p === "/api/paperclip/routines") return ok(pcRoutines);
-  if ((m = p.match(/^\/api\/paperclip\/routines\/([0-9a-f-]{36})\/run$/)) && method === "POST") return ok({ ok: true });
-  if ((m = p.match(/^\/api\/paperclip\/runs\/([0-9a-f-]{36})\/log$/))) return ok({ content: `[${new Date().toISOString()}] Démarrage du run ${m[1].slice(0, 8)}\nLecture des tâches assignées : 2\nRelance envoyée à 6 contacts\nFin : succès\n` });
 
   return null;
 }

@@ -638,7 +638,7 @@ export class QgEngine {
     const parent = this.views.get(parentId);
     if (!parent) return null;
     const color = parent.color;
-    const view: AgentView = { ...parent, id: `ghost:${parentId}`, name: "Sous-agent", role: "equipe", variant: "s03", family: "soft", felt: null, color, state: "working", orgSleeping: false, task: null };
+    const view: AgentView = { ...parent, id: `ghost:${parentId}`, name: "Sous-agent", role: "equipe", variant: "s03", color, state: "working", orgSleeping: false, task: null };
     const rig = buildRobot(view, "ghost", this.res, { shadows: false });
     rig.hit.removeFromParent();
     const owned: Material[] = [];

@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "ottho-hermes-vps",
-  "version": "1.4.1",
-  "description": "Parcours guidé Ottho : installe sur ton VPS (n'importe quel hébergeur, Ubuntu ou Debian ; options Hostinger) une organisation d'agents Hermes v1.0 Maître → cadres → équipe sur Telegram, sécurisée, vérifiée, avec Paperclip en option et l'interface Cockpit Hermes.",
+  "version": "2.0.0",
+  "description": "Parcours guidé Ottho : installe sur ton VPS (n'importe quel hébergeur, Ubuntu ou Debian, dont OVHcloud et Hostinger) une organisation d'agents Hermes v1.0 Maître → cadres → équipe sur Telegram, sécurisée, vérifiée, avec l'interface Cockpit Hermes.",
   "author": {
     "name": "Jeff Martini",
     "url": "https://github.com/Atlancius/ottho-hermes-vps-eleves"
@@ -13,8 +13,8 @@
     "hermes-agent",
     "vps",
     "hostinger",
+    "ovhcloud",
     "telegram",
-    "paperclip",
     "docker",
     "traefik",
     "securite"
@@ -24,7 +24,7 @@
       "interface": {
         "displayName": "Ottho Hermes VPS",
         "shortDescription": "Ton équipe d'agents Hermes sur ton VPS",
-        "longDescription": "Parcours guidé en 8 étapes, lancé depuis ton ordinateur (le VPS est joint en SSH) ou directement sur le serveur : analyse, cellules Docker Hermes, organisation Maître → cadres → équipe, bots Telegram, déploiement, sécurité (Traefik, pare-feu, fail2ban, SSH), Paperclip en option, vérification réelle et interface Cockpit Hermes. L'agent attend ta décision avant chaque action ; tes secrets, tu les tapes toi-même dans ton terminal.",
+        "longDescription": "Parcours guidé en 7 étapes, lancé depuis ton ordinateur (le VPS est joint en SSH) ou directement sur le serveur : analyse, cellules Docker Hermes, organisation Maître → cadres → équipe, bots Telegram, déploiement, sécurité (Traefik, pare-feu, fail2ban, SSH), vérification réelle et interface Cockpit Hermes. L'agent attend ta décision avant chaque action ; tes secrets, tu les tapes toi-même dans ton terminal.",
         "developerName": "Jeff Martini",
         "category": "Developer Tools",
         "capabilities": [],

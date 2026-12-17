@@ -1,9 +1,9 @@
 ---
 name: verification
-description: Phase 7 du parcours Ottho Hermes VPS - contrôle complet de l'installation par leur effet réel (santé des cellules, garde-fous testés, hook, liens peer, Telegram, TLS, pare-feu, fail2ban, SSH, Paperclip), correction des écarts et test de bout en bout sur Telegram ; retire le droit sudo temporaire. Déclencheurs - vérifier mon installation, tout fonctionne, phase 7.
+description: Phase 6 du parcours Ottho Hermes VPS - contrôle complet de l'installation par leur effet réel (santé des cellules, garde-fous testés, hook, liens peer, Telegram, TLS, pare-feu, fail2ban, SSH, cockpit), correction des écarts et test de bout en bout sur Telegram ; retire le droit sudo temporaire. Déclencheurs - vérifier mon installation, tout fonctionne, phase 6.
 ---
 
-# Phase 7 — Vérification complète
+# Phase 6 : vérification complète
 
 Règles : [regles.md](../../references/regles.md). Commandes : `bash .ottho-hermes/vps` (`vps.sh`).
 
@@ -17,7 +17,7 @@ Objectif : zéro ✘, chaque ! expliqué, et une preuve réelle côté Telegram.
 - chaque agent : SOUL, approbations `smart`, verdict de refus réel sur `rm -rf /` et sur la lecture d'un `.env` (liste deny du kit), hook autorisé, bot Telegram connecté ;
 - organisation, liens entre cellules (pair enregistré, serveur API joignable et protégé par clé) ;
 - bord public : Traefik épinglé et journalisé, HTTPS valide, HSTS, redirection HTTP→HTTPS (rien à contrôler sans domaine, `traefik.mode: "none"`) ;
-- pare-feu, fail2ban, SSH, mises à jour ; Paperclip ; cockpit (s'il est installé : sain, service hôte, chaque cellule réellement jointe par le cockpit).
+- pare-feu, fail2ban, SSH, mises à jour ; cockpit (s'il est installé : sain, service hôte, chaque cellule réellement jointe par le cockpit).
 
 ## 2. Corriger
 
@@ -35,8 +35,8 @@ Les ! acceptables (ex. redémarrage en attente, SSH par mot de passe gardé volo
 
 Si `target.sudo = "temporaire"` : elle lance elle-même `ssh -t <hôte> sudo rm /etc/sudoers.d/ottho-hermes-temp`. Explique qu'ensuite, pour utiliser le kit, il faudra relancer la commande de la phase 1 (ou passer par root par clé). Mets `target.sudo = "retire"`.
 
-À faire seulement si la phase 8 (cockpit) est faite ou refusée ; sinon, retire-le à la fin de la phase 8.
+À faire seulement si la phase 7 (cockpit) est faite ou refusée ; sinon, retire-le à la fin de la phase 7.
 
 ## 5. Enregistrer
 
-`done += ["verification"]`, `phase = 8`, résumé du bilan (`ok/warn/fail`) dans `notes`.
+`done += ["verification"]`, `phase = 7`, résumé du bilan (`ok/warn/fail`) dans `notes`.

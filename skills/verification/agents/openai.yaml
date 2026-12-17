@@ -1,5 +1,5 @@
 interface:
-  display_name: "Phase 7 : vérification"
+  display_name: "Phase 6 : vérification"
   short_description: "Contrôles réels et test sur Telegram"
   default_prompt: "Utilise $verification pour tout vérifier."
 policy:
