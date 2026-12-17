@@ -12,7 +12,8 @@ import sys
 import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-EXCLUDE_TOP = {"tests", ".claude-plugin", ".codex-plugin", ".agents", ".gitignore", ".gitattributes"}
+# FORMATEUR.md : notes du formateur, jamais distribuées (comme la copie publique).
+EXCLUDE_TOP = {"tests", ".claude-plugin", ".codex-plugin", ".agents", ".gitignore", ".gitattributes", "FORMATEUR.md"}
 FORBIDDEN = (".env", ".pem", ".key", ".p12")
 
 
