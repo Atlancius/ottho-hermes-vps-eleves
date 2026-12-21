@@ -79,7 +79,7 @@ class Validation(unittest.TestCase):
         cas = [
             (("timezone",), "UTC\n    privileged: true", "timezone"),
             (("paperclip", "mem_limit_mb"), "a[$(id)]", "paperclip.mem_limit_mb"),
-            (("traefik", "version"), "v3.7.15\n  privileged: true", "traefik.version"),
+            (("traefik", "version"), "v3.7.23\n  privileged: true", "traefik.version"),
             (("traefik", "entrypoint"), "websecure,web", "traefik.entrypoint"),
             (("network", "bus_name"), "bus\nx: y", "network.bus_name"),
         ]
@@ -226,8 +226,8 @@ class Rendu(unittest.TestCase):
             "TRAEFIK_ENTRYPOINT=websecure", "TRAEFIK_CERTRESOLVER=letsencrypt"])
         doc = yaml.safe_load(out)
         self.assertNotIn("ports", doc["services"]["paperclip"])
-        out = planlib.render(p, os.path.join(TPL, "traefik", "docker-compose.yml"), None, ["TRAEFIK_VERSION=v3.7.15"])
-        self.assertIn("traefik:v3.7.15", out)
+        out = planlib.render(p, os.path.join(TPL, "traefik", "docker-compose.yml"), None, ["TRAEFIK_VERSION=v3.7.23"])
+        self.assertIn("traefik:v3.7.23", out)
         self.assertNotIn("api.insecure=true", out)
 
 

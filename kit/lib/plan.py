@@ -192,7 +192,7 @@ def validate(p):
         if not re.match(r"^[A-Za-z][A-Za-z0-9_-]{0,40}$", str(tr0.get(key, ""))):
             errs.append(f"traefik.{key} invalide")
     if "version" in tr0 and not re.match(r"^v\d+\.\d+\.\d+$", str(tr0["version"])):
-        errs.append("traefik.version invalide (ex. v3.7.15)")
+        errs.append("traefik.version invalide (ex. v3.7.23)")
     for key in ("bus_name", "agent_bus_name"):
         if not ID_RE.match(str((p.get("network") or {}).get(key, ""))):
             errs.append(f"network.{key} invalide")

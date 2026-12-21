@@ -109,12 +109,13 @@ Le kit s'installe dans `/opt/ottho-hermes` et ajoute la commande `ottho-hermes` 
 
 Pour passer une installation existante à v1.0.6 : lis les notes de version, mets `hermes.tag` à `v1.0.6` dans le plan (image officielle) ou garde `latest` (image Hostinger), puis `deploy --update-images` et `verify`. Le kit 1.4.0 ajoute le jeton de déploiement des cellules et relance le raccordement du cockpit tout seul.
 
-## Mettre à jour vers 2.1.0
+## Mettre à jour vers 2.1.1
 
-Mets le plugin à jour (`claude plugin update ottho-hermes-vps@ottho`, ou `codex plugin marketplace upgrade ottho`), puis relance le skill `start` : il reprend ton état et propose `vps.sh upload` (kit 2.1.0 sur le serveur). Ton plan reste valable. Depuis la 1.x : rien ne change pour Paperclip (installé ou refusé, ton choix est gardé). Depuis la 2.0.0 (sept phases, sans Paperclip) : `start` te propose la phase 6, Paperclip, et n'installe rien si tu refuses. Après la mise à jour : `deploy`, `cockpit` si tu l'as, puis `verify`.
+Mets le plugin à jour (`claude plugin update ottho-hermes-vps@ottho`, ou `codex plugin marketplace upgrade ottho`), puis relance le skill `start` : il reprend ton état et propose `vps.sh upload` (kit 2.1.1 sur le serveur). Ton plan reste valable. Depuis la 1.x : rien ne change pour Paperclip (installé ou refusé, ton choix est gardé). Depuis la 2.0.0 (sept phases, sans Paperclip) : `start` te propose la phase 6, Paperclip, et n'installe rien si tu refuses. Après la mise à jour : `deploy`, `cockpit` si tu l'as, puis `verify`. Depuis la 2.1.0, avec un Traefik installé par le kit (`traefik.mode: install`) : relance aussi la phase 5, `security`, qui passe Traefik en v3.7.23 (relance de quelques secondes), puis `verify`. Si tu réutilises ton propre Traefik (`reuse`), mets-le toi-même à jour en v3.7.23 ou plus récent.
 
 ## Historique
 
+- **2.1.1 (21/12/2026)** : Traefik installé par le kit en **v3.7.23** au lieu de v3.7.15. La v3.7.15 est touchée par des avis de sécurité de gravité haute publiés du 9 au 18/12/2026 (GHSA-7vpc-68c2-vjw4, GHSA-jh7r-pf92-7jp8, GHSA-m3gr-xf9r-m4pm, GHSA-h422-c34x-hh7w, GHSA-mr26-95m4-7g93 : déni de service par poignée TLS, middleware Compress, options TLS partagées, plugins WASM), corrigés en v3.7.21 et v3.7.23. Rien d'autre ne change : Hermes v1.0.6 reste la version proposée.
 - **2.1.0 (17/12/2026)** : Paperclip revient, **en option**. La phase 6 le propose, un refus n'installe rien, et la question revient à chaque reprise du parcours ; numérotation des 8 phases de la 1.x rétablie (vérification 7, cockpit 8), `secret paperclip` et `ottho-hermes paperclip` rétablis. Le cockpit ne l'affiche pas (Paperclip garde sa propre interface). Tout le reste de la 2.0.0 est gardé : Hermes v1.0.6, OVHcloud, `verify` plus patient, organisation 1.x nettoyée.
 - **2.0.0 (17/12/2026)** : version allégée, remplacée le jour même par la 2.1.0.
   - Paperclip retiré du parcours, du kit (`ottho-hermes paperclip`, `secret paperclip`, contrôles `verify`), du cockpit (page, API, scène QG) et de la documentation : 7 phases au lieu de 8, moins de mémoire à prévoir.

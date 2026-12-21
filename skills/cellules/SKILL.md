@@ -27,7 +27,7 @@ Pour chaque cellule : `id` (minuscules, chiffres, tirets), `label` (affiché), `
 
 ## 2. Image Hermes
 
-- **Par défaut, tout hébergeur** : image officielle `nousresearch/hermes-agent`, tag `v1.0.6` (version proposée par le kit 2.1.0). Une version plus récente est possible : vérifie-la (https://github.com/NousResearch/hermes-agent/releases), lis ses notes de version et préfère une version sortie depuis au moins quelques jours. `provider: "generic"`.
+- **Par défaut, tout hébergeur** : image officielle `nousresearch/hermes-agent`, tag `v1.0.6` (version proposée par le kit 2.1.x). Une version plus récente est possible : vérifie-la (https://github.com/NousResearch/hermes-agent/releases), lis ses notes de version et préfère une version sortie depuis au moins quelques jours. `provider: "generic"`.
 - **Hostinger détecté, au choix** : l'image officielle ci-dessus, ou l'image du catalogue Docker Manager `ghcr.io/hostinger/hvps-hermes-agent`, tag `latest` (figée par empreinte au premier déploiement ; Hermes v1.0.3 au 14/12/2026), qui ajoute le fournisseur Hostinger AI Router. `provider: "hostinger"` dans les deux cas (pare-feu hPanel possible).
 
 Si un Hermes existe déjà (analyse `hermes`) : on ne le touche pas. Les nouvelles cellules sont indépendantes ; explique ce que deviendra l'ancien (laissé tel quel, ou arrêté par elle plus tard).

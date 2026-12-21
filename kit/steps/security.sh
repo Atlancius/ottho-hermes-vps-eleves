@@ -89,7 +89,7 @@ elif want traefik; then
     if [ -n "$ctr" ] && [ "$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project.working_dir"}}' "$ctr")" != "$tdir" ]; then
       fail "Un autre Traefik tourne déjà ($ctr) : passe traefik.mode à « reuse » dans le plan."
     fi
-    ver="$(plan_get traefik.version 2>/dev/null || true)"; ver="${ver:-v3.7.15}"
+    ver="$(plan_get traefik.version 2>/dev/null || true)"; ver="${ver:-v3.7.23}"
     if would "installer Traefik $ver dans $tdir"; then
       install -d -m 755 "$tdir" "$tdir/dynamic"
       install -d -m 755 /var/log/traefik
