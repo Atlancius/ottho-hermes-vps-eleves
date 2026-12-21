@@ -16,7 +16,7 @@ bash .ottho-hermes/vps plan org-yaml   # organigramme généré
   "provider": "generic",
   "owner_name": "Camille",
   "timezone": "Europe/Paris",
-  "hermes": { "image": "nousresearch/hermes-agent", "tag": "v1.0.6" },
+  "hermes": { "image": "nousresearch/hermes-agent", "tag": "v1.0.8" },
   "traefik": { "mode": "none" },
   "cells": [ { "id": "organisation", "subnet": "172.31.1.0/24", "mem_limit_mb": 2500 } ],
   "agents": [
@@ -74,7 +74,7 @@ Avec un domaine à toi (n'importe quel registraire) : `base_domain`, `acme_email
 |---|---|
 | `provider` | `generic` (tout hébergeur, image officielle) ou `hostinger` (catalogue Docker Manager, pare-feu hPanel en option) |
 | `base_domain` | tout hébergeur : un domaine à toi, avec un enregistrement DNS A par sous-domaine vers l'IP du serveur (et un AAAA correct ou absent si le serveur a une IPv6). Hostinger : `srvNNNNNN.hstgr.cloud` (les sous-domaines y pointent déjà). Facultatif avec `traefik.mode: "none"` |
-| `hermes.tag` | une version (`v1.0.6` par défaut, image `nousresearch/hermes-agent`) ; `latest` seulement pour l'image Hostinger, figée par empreinte au déploiement |
+| `hermes.tag` | une version (`v1.0.8` par défaut, image `nousresearch/hermes-agent`) ; `latest` seulement pour l'image Hostinger, figée par empreinte au déploiement |
 | `cells` | 1 à 8 ; `id` en minuscules (`a-z0-9-`) ; `subnet` privé, sans chevauchement ; `mem_limit_mb` 512 à 16384 |
 | `agents.profile` | minuscules et chiffres seulement (contrainte Hermes), unique par cellule, jamais `default` |
 | `role` | `maitre` (exactement un), `cadre` (rend compte au maître), `equipe` (rend compte à un cadre, **même cellule** que lui), `perso` (hors hiérarchie) |

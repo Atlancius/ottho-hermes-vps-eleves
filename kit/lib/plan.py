@@ -102,7 +102,7 @@ def validate(p):
         errs.append("hermes.image invalide")
     hostinger_image = (h.get("image") or "").startswith("ghcr.io/hostinger/")
     if not re.match(r"^v?\d+\.\d+\.\d+$", h.get("tag") or "") and not (hostinger_image and h.get("tag") == "latest"):
-        errs.append("hermes.tag doit être une version (ex. v1.0.6) ; « latest » seulement pour l'image Hostinger (figée par empreinte au déploiement)")
+        errs.append("hermes.tag doit être une version (ex. v1.0.8) ; « latest » seulement pour l'image Hostinger (figée par empreinte au déploiement)")
     cells = p.get("cells") or []
     if not 1 <= len(cells) <= 8:
         errs.append("entre 1 et 8 cellules")

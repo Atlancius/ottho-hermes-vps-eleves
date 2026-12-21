@@ -1,6 +1,6 @@
 {
   "name": "ottho-hermes-vps",
-  "version": "2.1.1",
+  "version": "2.1.2",
   "description": "Parcours guidé Ottho : installe sur ton VPS (n'importe quel hébergeur, Ubuntu ou Debian, dont OVHcloud et Hostinger) une organisation d'agents Hermes v1.0 Maître → cadres → équipe sur Telegram, sécurisée, vérifiée, avec Paperclip en option (proposé, jamais imposé) et l'interface Cockpit Hermes.",
   "author": {
     "name": "Jeff Martini",

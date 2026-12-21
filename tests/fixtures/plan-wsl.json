@@ -6,7 +6,7 @@
   "timezone": "Europe/Paris",
   "hermes": {
     "image": "nousresearch/hermes-agent",
-    "tag": "v1.0.6"
+    "tag": "v1.0.8"
   },
   "traefik": {
     "mode": "install"

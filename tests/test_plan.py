@@ -126,7 +126,7 @@ class Validation(unittest.TestCase):
         self.assertInvalid(p, "base_domain")  # Traefik installé : un domaine reste obligatoire
 
     def test_version_hermes_par_defaut(self):
-        self.assertEqual(load("plan-une-cellule.json")["hermes"]["tag"], "v1.0.6")
+        self.assertEqual(load("plan-une-cellule.json")["hermes"]["tag"], "v1.0.8")
 
     def test_organisation_1x_sans_paperclip(self):
         org = {"agents": [

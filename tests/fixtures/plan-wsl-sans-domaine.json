@@ -3,7 +3,7 @@
   "provider": "generic",
   "owner_name": "Alex",
   "timezone": "Europe/Paris",
-  "hermes": { "image": "nousresearch/hermes-agent", "tag": "v1.0.6" },
+  "hermes": { "image": "nousresearch/hermes-agent", "tag": "v1.0.8" },
   "traefik": { "mode": "none" },
   "cells": [
     { "id": "organisation", "label": "ORGANISATION", "subnet": "172.31.1.0/24", "mem_limit_mb": 2500 }

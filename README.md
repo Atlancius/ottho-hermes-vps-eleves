@@ -2,7 +2,7 @@
 
 Plugin pour **Claude Code**, **Codex** et **ChatGPT** : il t'accompagne pas à pas pour installer sur **ton** VPS une organisation d'agents [Hermes Agent](https://hermes-agent.nousresearch.com) (Nous Research) qui te parlent sur Telegram, avec un vrai niveau de sécurité et une vérification complète à la fin.
 
-N'importe quel hébergeur convient (OVHcloud, Hostinger, Hetzner, Scaleway, Contabo, DigitalOcean, Ionos…) : un VPS Ubuntu ou Debian avec un accès SSH suffit. Sur Hostinger, le kit sait en plus réutiliser le catalogue Docker Manager et le pare-feu hPanel ; sur OVHcloud, lis d'abord la section dédiée de [references/hebergeurs.md](references/hebergeurs.md) (gamme, Edge Network Firewall, IPv6). Version de Hermes proposée par défaut : **v1.0.6** (image officielle `nousresearch/hermes-agent`, figée par empreinte).
+N'importe quel hébergeur convient (OVHcloud, Hostinger, Hetzner, Scaleway, Contabo, DigitalOcean, Ionos…) : un VPS Ubuntu ou Debian avec un accès SSH suffit. Sur Hostinger, le kit sait en plus réutiliser le catalogue Docker Manager et le pare-feu hPanel ; sur OVHcloud, lis d'abord la section dédiée de [references/hebergeurs.md](references/hebergeurs.md) (gamme, Edge Network Firewall, IPv6). Version de Hermes proposée par défaut : **v1.0.8** (image officielle `nousresearch/hermes-agent`, figée par empreinte).
 
 ```
 Toi (Telegram)
@@ -19,7 +19,7 @@ Maître ── pilote, vérifie, te rend compte
 | Phase | Résultat |
 |---|---|
 | 1. Analyse | connexion au serveur (SSH depuis ton ordinateur, ou directement sur le VPS), lecture seule de l'existant : ressources, Docker, Hermes, Traefik, Paperclip, pare-feu, réseau (IP, IPv6), hébergeur détecté |
-| 2. Cellules | un ou plusieurs conteneurs Hermes isolés, selon ta RAM ; image officielle Hermes v1.0.6 (ou, sur Hostinger, celle du catalogue Docker Manager) |
+| 2. Cellules | un ou plusieurs conteneurs Hermes isolés, selon ta RAM ; image officielle Hermes v1.0.8 (ou, sur Hostinger, celle du catalogue Docker Manager) |
 | 3. Organisation | ton Maître, tes cadres et leurs équipes, leurs missions, les modèles d'IA par rôle |
 | 4. Déploiement | cellules, agents, garde-fous, bots Telegram ; tu saisis toi-même les secrets |
 | 5. Sécurité | Traefik (HTTPS strict, si tu as un domaine), pare-feu UFW (+ pare-feu hPanel en option sur Hostinger), fail2ban, SSH par clé, mises à jour automatiques |
@@ -102,19 +102,21 @@ Le kit s'installe dans `/opt/ottho-hermes` et ajoute la commande `ottho-hermes` 
 
 | Hermes | État |
 |---|---|
-| v1.0.6 (défaut) | testé de bout en bout par le kit 2.0.0 le 17/12/2026 (image officielle), voir `tests/e2e/` et l'historique |
+| v1.0.8 (défaut) | testé de bout en bout par le kit 2.1.2 le 21/12/2026 (image officielle, avec et sans domaine, Paperclip, cockpit, mise à jour depuis v1.0.6), voir `tests/e2e/` et l'historique |
+| v1.0.6 | testé de bout en bout par les kits 2.0.0 et 2.1.0 (image officielle) et 2.1.2 (image Hostinger du 21/12/2026) |
 | v1.0.3 | testé de bout en bout par le kit 1.4.x (image officielle et image Hostinger du 14/12/2026) |
-| v1.0.0 à v1.0.5 | même fonctionnement attendu (mêmes interfaces) ; préfère v1.0.6 |
+| v1.0.0 à v1.0.5, v1.0.7 | même fonctionnement attendu (mêmes interfaces) ; préfère v1.0.8 |
 | v0.22 / v0.23 | plan accepté (version figée) ; le cockpit garde pour elles le jeton signé de l'ancien format (non retesté avec le kit 1.4.0) |
 
-Pour passer une installation existante à v1.0.6 : lis les notes de version, mets `hermes.tag` à `v1.0.6` dans le plan (image officielle) ou garde `latest` (image Hostinger), puis `deploy --update-images` et `verify`. Le kit 1.4.0 ajoute le jeton de déploiement des cellules et relance le raccordement du cockpit tout seul.
+Pour passer une installation existante à v1.0.8 : lis les notes de version, mets `hermes.tag` à `v1.0.8` dans le plan (image officielle) ou garde `latest` (image Hostinger), puis `deploy --update-images` et `verify`. Le kit 1.4.0 ajoute le jeton de déploiement des cellules et relance le raccordement du cockpit tout seul.
 
-## Mettre à jour vers 2.1.1
+## Mettre à jour vers 2.1.2
 
-Mets le plugin à jour (`claude plugin update ottho-hermes-vps@ottho`, ou `codex plugin marketplace upgrade ottho`), puis relance le skill `start` : il reprend ton état et propose `vps.sh upload` (kit 2.1.1 sur le serveur). Ton plan reste valable. Depuis la 1.x : rien ne change pour Paperclip (installé ou refusé, ton choix est gardé). Depuis la 2.0.0 (sept phases, sans Paperclip) : `start` te propose la phase 6, Paperclip, et n'installe rien si tu refuses. Après la mise à jour : `deploy`, `cockpit` si tu l'as, puis `verify`. Depuis la 2.1.0, avec un Traefik installé par le kit (`traefik.mode: install`) : relance aussi la phase 5, `security`, qui passe Traefik en v3.7.23 (relance de quelques secondes), puis `verify`. Si tu réutilises ton propre Traefik (`reuse`), mets-le toi-même à jour en v3.7.23 ou plus récent.
+Mets le plugin à jour (`claude plugin update ottho-hermes-vps@ottho`, ou `codex plugin marketplace upgrade ottho`), puis relance le skill `start` : il reprend ton état et propose `vps.sh upload` (kit 2.1.2 sur le serveur). Ton plan reste valable et garde sa version de Hermes : pour passer à la v1.0.8, change `hermes.tag` puis lance `deploy --update-images` (section précédente). Depuis la 1.x : rien ne change pour Paperclip (installé ou refusé, ton choix est gardé). Depuis la 2.0.0 (sept phases, sans Paperclip) : `start` te propose la phase 6, Paperclip, et n'installe rien si tu refuses. Après la mise à jour : `deploy`, `cockpit` si tu l'as, puis `verify`. Depuis la 2.1.0, avec un Traefik installé par le kit (`traefik.mode: install`) : relance aussi la phase 5, `security`, qui passe Traefik en v3.7.23 (relance de quelques secondes), puis `verify`. Si tu réutilises ton propre Traefik (`reuse`), mets-le toi-même à jour en v3.7.23 ou plus récent.
 
 ## Historique
 
+- **2.1.2 (21/12/2026)** : **Hermes v1.0.8** proposé par défaut au lieu de v1.0.6 (versions « patch » v1.0.7 et v1.0.8, aucune rupture annoncée). Campagne de bout en bout rejouée en entier, avec le même bilan qu'en v1.0.6 dans chaque scénario ; deux essais ajoutés : cockpit devant des cellules v1.0.8, et mise à jour d'une installation v1.0.6 par `deploy --update-images` (données gardées, même bilan avant et après). Une installation existante ne change pas de version toute seule. L'image du catalogue Hostinger contient Hermes v1.0.6 au 21/12/2026.
 - **2.1.1 (21/12/2026)** : Traefik installé par le kit en **v3.7.23** au lieu de v3.7.15. La v3.7.15 est touchée par des avis de sécurité de gravité haute publiés du 9 au 18/12/2026 (GHSA-7vpc-68c2-vjw4, GHSA-jh7r-pf92-7jp8, GHSA-m3gr-xf9r-m4pm, GHSA-h422-c34x-hh7w, GHSA-mr26-95m4-7g93 : déni de service par poignée TLS, middleware Compress, options TLS partagées, plugins WASM), corrigés en v3.7.21 et v3.7.23. Rien d'autre ne change : Hermes v1.0.6 reste la version proposée.
 - **2.1.0 (17/12/2026)** : Paperclip revient, **en option**. La phase 6 le propose, un refus n'installe rien, et la question revient à chaque reprise du parcours ; numérotation des 8 phases de la 1.x rétablie (vérification 7, cockpit 8), `secret paperclip` et `ottho-hermes paperclip` rétablis. Le cockpit ne l'affiche pas (Paperclip garde sa propre interface). Tout le reste de la 2.0.0 est gardé : Hermes v1.0.6, OVHcloud, `verify` plus patient, organisation 1.x nettoyée.
 - **2.0.0 (17/12/2026)** : version allégée, remplacée le jour même par la 2.1.0.
