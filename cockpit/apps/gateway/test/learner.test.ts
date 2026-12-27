@@ -4,7 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { CELL_PALETTE, parseCells } from "../src/config";
 import { allCellMeta, cellMeta, knownCell, setCellsForTest } from "../src/cells";
+import { db, purge, RETENTION_DAYS } from "../src/db";
 import { featureOfPath, parseFeatureList, resolveFeatures } from "../src/features";
+import { clientAddress, parseProxies } from "../src/net";
 import { CELL_PREFIX } from "../src/proxy";
 import { isSafeNext } from "../src/native";
 import { orgCheckDue } from "../src/orgcheck";
@@ -12,8 +14,8 @@ import { otpauthUri } from "../src/totp";
 
 const KEY = "ab".repeat(32);
 const cellsFile = {
-  admin: { url: "http://172.31.20.10:9119/", username: "cockpit", key_hex: KEY },
-  "r-d": { url: "http://172.31.20.11:9119", username: "cockpit", key_hex: KEY, label: "R&D", color: "#112233", container: "hermes-rd" },
+  admin: { url: "http://172.31.20.10:4860/", username: "cockpit", key_hex: KEY },
+  "r-d": { url: "http://172.31.20.11:4860", username: "cockpit", key_hex: KEY, label: "R&D", color: "#112233", container: "hermes-rd" },
   Bad: { url: "http://x:1", username: "u", key_hex: KEY },
   "1abc": { url: "http://x:1", username: "u", key_hex: KEY },
   nokey: { url: "http://x:1", username: "u", key_hex: "zz" },
@@ -24,7 +26,7 @@ describe("cellules dynamiques (cells.json)", () => {
     const m = parseCells(cellsFile);
     expect([...m.keys()]).toEqual(["admin", "r-d"]);
     expect(m.get("admin")!.meta).toEqual({ id: "admin", index: 0, label: "ADMIN", color: CELL_PALETTE[0], container: "hermes-admin" });
-    expect(m.get("admin")!.secret.url).toBe("http://172.31.20.10:9119");
+    expect(m.get("admin")!.secret.url).toBe("http://172.31.20.10:4860");
     expect(m.get("r-d")!.meta).toMatchObject({ label: "R&D", color: "#112233", container: "hermes-rd" });
   });
   test("au plus 8 cellules", () => {
@@ -62,20 +64,52 @@ describe("fonctions activables (COCKPIT_FEATURES)", () => {
     expect([...resolveFeatures(null, { telegram: false })].sort()).toEqual(["files", "storage"]);
     expect([...resolveFeatures(null, { telegram: true })].sort()).toEqual(["files", "notify", "storage"]);
   });
-  test("liste explicite ; fonctions absentes de l'édition toujours coupées", () => {
-    const l = parseFeatureList("files,publication,galaxy,console,notify");
-    expect([...resolveFeatures(l, { telegram: true })]).toEqual(["files", "notify"]);
-    expect([...resolveFeatures(parseFeatureList("storage,heavy"), { telegram: false })]).toEqual(["storage"]);
+  test("liste explicite : elle seule compte, les noms inconnus sont ignorés", () => {
+    expect([...resolveFeatures(parseFeatureList("files,inconnue,notify"), { telegram: false })]).toEqual(["files", "notify"]);
+    expect([...resolveFeatures(parseFeatureList("storage"), { telegram: true })]).toEqual(["storage"]);
   });
   test("routes rattachées à leur fonction", () => {
     expect(featureOfPath("/api/files/list")).toBe("files");
     expect(featureOfPath("/api/trash/restore")).toBe("files");
     expect(featureOfPath("/api/storage/cleanup")).toBe("storage");
-    expect(featureOfPath("/api/publication/days")).toBe("publication");
-    expect(featureOfPath("/api/heavy")).toBe("heavy");
-    expect(featureOfPath("/api/host/backups")).toBe("backups");
     expect(featureOfPath("/api/host/containers")).toBeNull();
     expect(featureOfPath("/api/org")).toBeNull();
+  });
+});
+
+describe("adresse du client (COCKPIT_TRUSTED_PROXIES)", () => {
+  const h = (v?: string) => new Headers(v ? { "x-forwarded-for": v } : {});
+  test("lue seulement derrière un proxy déclaré, dernière entrée seulement", () => {
+    const t = parseProxies("172.31.20.1, 10.9.0.0/16, fd00::/8");
+    expect(clientAddress(h("1.2.3.4, 203.0.113.9"), "172.31.20.1", t)).toBe("203.0.113.9");
+    expect(clientAddress(h("203.0.113.9"), "::ffff:172.31.20.1", t)).toBe("203.0.113.9");
+    expect(clientAddress(h("203.0.113.9"), "10.9.4.2", t)).toBe("203.0.113.9");
+    expect(clientAddress(h("2001:db8::1"), "fd00::5", t)).toBe("2001:db8::1");
+    expect(clientAddress(h("203.0.113.9"), "172.31.20.11", t)).toBe("172.31.20.11"); // une cellule
+    expect(clientAddress(h("n'importe quoi"), "172.31.20.1", t)).toBe("172.31.20.1");
+    expect(clientAddress(h(), "172.31.20.1", t)).toBe("172.31.20.1");
+    expect(clientAddress(h("203.0.113.9"), undefined, t)).toBe("");
+  });
+  test("liste vide ou entrée invalide : aucune confiance", () => {
+    for (const raw of ["", "traefik", "172.31.20.1/99", "172.31.20.1/x"]) expect(clientAddress(h("203.0.113.9"), "172.31.20.1", parseProxies(raw))).toBe("172.31.20.1");
+  });
+});
+
+describe("purge", () => {
+  test("sessions finies, enrôlements expirés et vieux journal retirés, le reste gardé", () => {
+    const now = Date.now(), old = now - (RETENTION_DAYS + 1) * 86_400_000;
+    db.query("INSERT INTO users (id, username, pw_hash, totp_secret, created_at) VALUES (77, 'purge', 'x', 'y', 0)").run();
+    const s = db.query("INSERT INTO sessions (id_hash, user_id, created_at, last_seen, expires_at) VALUES (?, 77, 0, 0, ?)");
+    s.run("purge-finie", now - 1); s.run("purge-vivante", now + 60_000);
+    db.query("INSERT INTO enroll (token_hash, expires_at, pending_pw_hash) VALUES ('purge-vieux', ?, 'h'), ('purge-neuf', ?, NULL)").run(now - 1, now + 60_000);
+    db.query("INSERT INTO audit (ts, actor, action, result) VALUES (?, 'purge', 'vieux', 'ok'), (?, 'purge', 'neuf', 'ok')").run(old, now);
+    db.query("INSERT INTO alerts_read (alert_id, read_at) VALUES ('purge-vieux', ?), ('purge-neuf', ?)").run(old, now);
+    purge(now);
+    const ids = (sql: string) => (db.query(sql).values() as string[][]).map((r) => r[0]);
+    expect(ids("SELECT id_hash FROM sessions WHERE user_id = 77")).toEqual(["purge-vivante"]);
+    expect(ids("SELECT token_hash FROM enroll WHERE token_hash LIKE 'purge-%'")).toEqual(["purge-neuf"]);
+    expect(ids("SELECT action FROM audit WHERE actor = 'purge'")).toEqual(["neuf"]);
+    expect(ids("SELECT alert_id FROM alerts_read WHERE alert_id LIKE 'purge-%'")).toEqual(["purge-neuf"]);
   });
 });
 
@@ -95,7 +129,7 @@ describe("divers", () => {
 });
 
 describe("CLI enroll-link", () => {
-  const run = (dataDir: string) => Bun.spawnSync(["bun", "src/cli.ts", "enroll-link"], {
+  const run = (dataDir: string) => Bun.spawnSync([process.execPath, "src/cli.ts", "enroll-link"], {
     cwd: join(import.meta.dir, ".."),
     env: { ...process.env, COCKPIT_DATA_DIR: dataDir, COCKPIT_PUBLIC_ORIGIN: "https://cockpit.exemple.test", COCKPIT_FEATURES: "" },
   });

@@ -16,7 +16,7 @@ Avant de commencer : rappelle l'instantané du VPS (hPanel ou fournisseur) et an
 ## 2. Socle (`prepare`)
 
 Explique ce qui va se passer, puis après accord : `vps.sh run prepare` avec, selon l'analyse :
-- `--install-docker` si Docker est absent ou trop ancien (dépôt officiel Docker) ;
+- `--install-docker` si Docker est absent ou trop ancien (dépôt officiel Docker). Remplacer un Docker trop ancien **arrête tous les conteneurs en marche** pendant quelques minutes, même ceux que le kit n'a pas créés : le script les liste et s'arrête, sans rien modifier, tant que `--restart-docker` n'est pas ajouté. Montre-lui la liste avant de demander son accord ;
 - `--swap 2` si la RAM est juste (< 4 Go) et qu'il n'y a pas de swap ;
 - `--restart-docker` seulement si elle accepte une coupure de quelques secondes des conteneurs existants (sinon les réglages s'appliqueront au prochain redémarrage).
 
@@ -27,6 +27,7 @@ Le script crée les réseaux internes (sans Internet) et installe le hook de pé
 `vps.sh run deploy`. Il télécharge l'image, la fige par empreinte, construit l'image des cellules, démarre chaque cellule, crée les profils, écrit les SOUL, applique les garde-fous, le hook, le Kanban et les liens entre cellules, puis relance chaque cellule.
 - Connexion coupée en cours : rien n'est perdu, l'étape continue sur le serveur. Reprends le suivi avec `vps.sh run logs deploy`.
 - `SOUL modifié … conservé` : normal si quelqu'un a édité un SOUL ; `--force-souls` seulement si elle veut repartir du modèle.
+- « Hors plan » en fin de sortie : un agent ou une cellule existe sur le serveur mais plus dans le plan. Il reste en place ; demande-lui s'il faut le garder (l'ajouter au plan) ou le retirer (skill `ottho-hermes-vps:changement`).
 
 ## 4. Secrets (la personne les saisit elle-même)
 

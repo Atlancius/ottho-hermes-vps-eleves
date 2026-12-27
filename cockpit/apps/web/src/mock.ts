@@ -41,12 +41,10 @@ const CELL_IDS = ["admin", "business", "perso", "support", "studio", "labo", "ve
 const cellCount = Math.max(1, Math.min(8, Math.trunc(Number(demoParam("mockcells", "cockpit-mockcells", "0") ?? 3)) || 3));
 const CELLS: CellInfo[] = CELL_IDS.slice(0, cellCount).map((id, i) => ({ id, label: id.toUpperCase(), color: CELL_PALETTE[i], container: `hermes-${id}` }));
 
-/** Fonctions livrées dans cette édition : les autres restent toujours coupées. */
-const AVAILABLE: readonly Feature[] = ["files", "storage", "notify"];
 const FEATURE_SET: ReadonlySet<Feature> = (() => {
   const raw = (demoParam("mockfeatures", "cockpit-mockfeatures") ?? "files,storage,notify").toLowerCase();
   if (raw.trim() === "none") return new Set<Feature>();
-  return new Set(raw.split(",").map((s) => s.trim()).filter((s): s is Feature => (AVAILABLE as readonly string[]).includes(s)));
+  return new Set(raw.split(",").map((s) => s.trim()).filter((s): s is Feature => (FEATURES as readonly string[]).includes(s)));
 })();
 const on = (f: Feature) => FEATURE_SET.has(f);
 const CAPABILITIES = Object.fromEntries(FEATURES.map((f) => [f, on(f)])) as Capabilities;
@@ -54,8 +52,6 @@ const CAPABILITIES = Object.fromEntries(FEATURES.map((f) => [f, on(f)])) as Capa
 /** Fonction dont dépend une route (même découpage que le gateway) ; null = route toujours servie. */
 function featureOfPath(p: string): Feature | null {
   if (/^\/api\/(files|trash)(\/|$)/.test(p)) return "files";
-  if (/^\/api\/(heavy|restic)(\/|$)/.test(p)) return "heavy";
-  if (/^\/api\/host\/(backups|crons)(\/|$)/.test(p)) return "backups";
   const seg = p.split("/")[2] ?? "";
   return (FEATURES as readonly string[]).includes(seg) ? (seg as Feature) : null;
 }

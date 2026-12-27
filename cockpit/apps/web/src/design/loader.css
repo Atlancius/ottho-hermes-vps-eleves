@@ -1,4 +1,4 @@
-/* Cockpit Hermes — écran de chargement « Hermès » (components/HermesLoader.tsx).
+/* Cockpit Hermes, écran de chargement « Hermès » (components/HermesLoader.tsx).
  * Pluie de télégrammes discrète, voile radial, robot messager en vol, légende décodée, barre à segments.
  * Variantes : scène (plein cadre) et sobre (apparition différée de 600 ms, fondu de 300 ms).
  * Mises en page : fullscreen (démarrage, sortie en rideau), inline (dans la coque), overlay (par-dessus un conteneur). */
@@ -388,24 +388,6 @@
   .hl-bar.is-indeterminate i:nth-child(-n + 3) {
     background: color-mix(in srgb, var(--brass) 60%, var(--line-strong));
   }
-}
-
-/* ---------- Ligne d'attente (primitive Loading) ---------- */
-
-.hl-line {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-stretch: 90%;
-  letter-spacing: 0.01em;
-  animation: hl-appear 0.3s var(--ease) var(--hl-delay, 600ms) both;
-}
-.hl-line .hl-bar i {
-  width: 7px;
-  height: 4px;
-}
-.hl-line .hl-bar.is-indeterminate i {
-  animation-duration: 1.1s;
-  animation-delay: calc(var(--i) * 110ms);
 }
 
 /* Page en attente (Suspense dans la coque) : le chargeur occupe la hauteur utile. */

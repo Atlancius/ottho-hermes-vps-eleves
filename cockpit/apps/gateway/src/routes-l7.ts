@@ -4,6 +4,7 @@ import { z } from "zod";
 import { CELL_ID_RE, type CellId } from "./config";
 import { clientIp, requireFreshTotp, type SessionInfo } from "./auth";
 import { cellApi, clearCellCache, knownCell } from "./cells";
+import { trackChannel } from "./channels";
 import { audit } from "./db";
 import { hostd, hostdCached, invalidate } from "./hostd";
 import { resetOrgCache } from "./aggregate";
@@ -29,7 +30,7 @@ const AGENT_KEYS = ["id", "kind", "cell", "profile", "role", "name", "status", "
 export function orgToYaml(org: AnyObj): string {
   const lines = [
     "# Organisation du système Hermes : Maître (role: maitre), cadres, équipes.",
-    "# Lue par le cockpit (et par le hook team_perimeter.py s'il est installé).",
+    "# Lue par le cockpit.",
     "# Écrite par cockpit-hostd (assistant du cockpit) ou à la main sur l'hôte.",
     `version: ${org.version}`,
     `updated: ${JSON.stringify(new Date().toISOString().slice(0, 10))}`,
@@ -70,14 +71,17 @@ export function registerL7Routes(app: Hono) {
   app.get("/api/activity", async (c) => out(c, await hostdCached("activity_now", 2_000)));
   app.get("/api/activity/stream", (c) => streamSSE(c, async (stream) => {
     let alive = true;
-    stream.onAbort(() => { alive = false; });
+    const stop = () => { alive = false; };
+    stream.onAbort(stop);
+    const untrack = trackChannel((c.get("session" as never) as SessionInfo).idHash, () => { stop(); void stream.close(); });
     let last = "";
     for (let i = 0; alive && i < 900; i++) { // ~1 h max par connexion, le navigateur se reconnecte seul
       const r = await hostdCached<AnyObj>("activity_now", 2_000);
       const data = JSON.stringify(r.ok ? r.data : { error: r.error, asOf: Date.now() });
-      if (data !== last || i % 5 === 0) { await stream.writeSSE({ event: "activity", data }); last = data; }
-      await stream.sleep(4_000);
+      if (alive && (data !== last || i % 5 === 0)) { await stream.writeSSE({ event: "activity", data }); last = data; }
+      if (alive) await stream.sleep(4_000);
     }
+    untrack();
   }));
 
   // ---------- Cycle de vie des agents (assistant) ----------
@@ -92,6 +96,17 @@ export function registerL7Routes(app: Hono) {
     if (!b.success) return c.json({ error: "invalid", message: "Champs invalides : " + b.error.issues.map((i) => i.path.join(".")).join(", ") }, 400);
     const d = b.data; const cell = d.cell as CellId;
     if (!knownCell(cell)) return c.json({ error: "invalid", message: "Cellule inconnue." }, 400);
+    // 0. L'organisation accepterait-elle cet agent ? Vérifié avant de créer quoi que ce soit dans Hermes : sinon un
+    //    identifiant déjà pris ou un rattachement inconnu laisserait un profil orphelin.
+    const refusal = (org: AnyObj): string | null => {
+      if (org.agents.some((a: AnyObj) => a.id === d.profile)) return `L'identifiant ${d.profile} existe déjà dans l'organisation.`;
+      if (d.reportsTo && !org.agents.some((a: AnyObj) => a.id === d.reportsTo)) return `Rattachement inconnu : ${d.reportsTo}.`;
+      return null;
+    };
+    const cur = await hostd<{ org: AnyObj }>("org_read", {});
+    if (!cur.ok) return out(c, cur, 502);
+    const no = refusal(cur.data.org);
+    if (no) return c.json({ error: "invalid", message: no }, 409);
     const steps: Array<{ step: string; ok: boolean; detail?: string }> = [];
     // 1. Profil natif, cloné d'un profil existant de la cellule (garde-fous : approvals, liste deny, toolsets, hooks).
     const created = await cellApi<AnyObj>(cell, "/api/profiles", { method: "POST", headers: { "Content-Type": "application/json" },
@@ -108,8 +123,7 @@ export function registerL7Routes(app: Hono) {
     }
     // 4. Organisation.
     const o = await editOrg(c, `add ${d.profile}`, (org) => {
-      if (org.agents.some((a: AnyObj) => a.id === d.profile)) return `L'identifiant ${d.profile} existe déjà dans l'organisation.`;
-      if (d.reportsTo && !org.agents.some((a: AnyObj) => a.id === d.reportsTo)) return `Rattachement inconnu : ${d.reportsTo}.`;
+      const err = refusal(org); if (err) return err;
       org.agents.push({ id: d.profile, kind: "hermes", cell, profile: d.profile, role: d.role, name: d.name, status: "active", reports_to: d.reportsTo, bot: !!d.botToken, chat: d.chat });
       if (d.role === "equipe" && d.reportsTo) {
         const team = org.teams.find((t: AnyObj) => t.lead === d.reportsTo);
@@ -173,10 +187,22 @@ export function registerL7Routes(app: Hono) {
     if (cur.ok && cur.data.org.agents.some((x: AnyObj) => x.reports_to === id)) return c.json({ error: "has_reports", message: "Des agents lui sont rattachés : rattache-les ailleurs d'abord." }, 409);
     const steps: Array<{ step: string; ok: boolean; detail?: string }> = [];
     const bk = await hostd<{ path: string }>("profile_backup", { cell: a.cell, profile: a.profile }, 1_000_000);
-    steps.push({ step: "sauvegarde du profil", ok: bk.ok, detail: bk.ok ? bk.data.path : bk.message });
-    if (!bk.ok) return c.json({ error: "backup", message: "Sauvegarde impossible : suppression annulée.", steps }, 500);
-    const del = await cellApi(a.cell as CellId, `/api/profiles/${a.profile}`, { method: "DELETE" }, 60_000);
-    steps.push({ step: "profil supprimé dans Hermes", ok: del.ok, detail: del.ok ? undefined : String(del.status) });
+    // Profil déjà absent (suppression interrompue la fois d'avant) : Hermes doit le confirmer, sinon rien n'est supprimé.
+    let gone = false;
+    if (!bk.ok && bk.error === "not_found") {
+      const list = await cellApi<{ profiles: Array<{ name: string }> }>(a.cell as CellId, "/api/profiles");
+      gone = !!list.data?.profiles && !list.data.profiles.some((p) => p.name === a.profile);
+    }
+    steps.push({ step: gone ? "profil déjà absent, rien à sauvegarder" : "sauvegarde du profil", ok: bk.ok || gone, detail: bk.ok ? bk.data.path : gone ? undefined : bk.message });
+    if (!bk.ok && !gone) return c.json({ error: "backup", message: "Sauvegarde impossible : suppression annulée.", steps }, 500);
+    const del = gone ? { ok: true, status: 404 } : await cellApi(a.cell as CellId, `/api/profiles/${a.profile}`, { method: "DELETE" }, 60_000);
+    const deleted = del.ok || del.status === 404;
+    if (!gone) steps.push({ step: "profil supprimé dans Hermes", ok: deleted, detail: deleted ? undefined : del.status ? String(del.status) : "cellule injoignable" });
+    if (!deleted) {
+      // Hermes garde le profil : le laisser dans l'organisation, sinon l'agent continue de tourner sans être visible.
+      audit(actorOf(c), "agent_delete", `${a.cell}/${a.profile}`, "profile_failed", clientIp(c));
+      return c.json({ error: "profile", message: `Hermes n'a pas supprimé le profil (${del.status || "cellule injoignable"}) : l'agent reste dans l'organisation. Réessaie quand la cellule répond.`, steps }, 502);
+    }
     const o = await editOrg(c, `remove ${id}`, (org) => {
       org.agents = org.agents.filter((x: AnyObj) => x.id !== id);
       for (const t of org.teams) t.members = t.members.filter((m: string) => m !== id);
@@ -185,7 +211,7 @@ export function registerL7Routes(app: Hono) {
     });
     steps.push({ step: "organisation.yaml mis à jour", ok: o.ok, detail: o.ok ? undefined : o.message });
     audit(actorOf(c), "agent_delete", `${a.cell}/${a.profile}`, steps.every((s) => s.ok) ? "ok" : "partial", clientIp(c));
-    return c.json({ ok: steps.every((s) => s.ok), steps, backup: bk.data.path });
+    return c.json({ ok: steps.every((s) => s.ok), steps, backup: bk.ok ? bk.data.path : null });
   });
 
   // Profils existants d'une cellule (modèle de départ de l'assistant).

@@ -87,7 +87,7 @@ describe("canonicalisation des chemins (revue C1)", () => {
 
 import { orgToYaml } from "../src/routes-l7";
 describe("organisation.yaml : sérialisation sans perte", () => {
-  test("aller-retour sur le vrai fichier", async () => {
+  test("aller-retour sur le fichier d'exemple", async () => {
     const src = Bun.YAML.parse(await Bun.file("../../infra/org/organisation.example.yaml").text()) as Record<string, any>;
     const back = Bun.YAML.parse(orgToYaml(src)) as Record<string, any>;
     expect(back.agents).toEqual(src.agents);
@@ -112,7 +112,7 @@ describe("apparence des agents : validation", () => {
   test.each([[{ model: "m04" }], [{ model: "M01" }], [{ model: "" }], [{}], [null], [{ model: 1 }], [{ model: "m01", extra: true }], ["m01"]])("corps refusé %p", (b) => {
     expect(AppearanceBody.safeParse(b).success).toBe(false);
   });
-  test.each([["maitre", true], ["admin-default", true], ["publication-director", true], ["a", false], ["../etc", false], ["Maitre", false], ["x".repeat(42), false], ["-x", false], ["a b", false], ["a%2Fb", false]])("identifiant %s → valide=%s", (id, ok) => {
+  test.each([["maitre", true], ["admin-default", true], ["chef-redaction", true], ["a", false], ["../etc", false], ["Maitre", false], ["x".repeat(42), false], ["-x", false], ["a b", false], ["a%2Fb", false]])("identifiant %s → valide=%s", (id, ok) => {
     expect(AgentIdParam.safeParse(id).success).toBe(ok as boolean);
   });
   test("isRobotModel", () => {
@@ -181,5 +181,24 @@ describe("chat : filtre du canal JSON-RPC Hermes", () => {
   test("réponse à une question jamais posée : ignorée", () => {
     const st = opened();
     expect(fromClient(st, JSON.stringify({ jsonrpc: "2.0", id: "srq-zz", result: { choice: "once" } })).up).toBeUndefined();
+  });
+});
+
+describe("connexion : frein commun", () => {
+  test("30 échecs d'adresses différentes : un essai à la fois, sauf pour une adresse déjà connectée", async () => {
+    const { db } = await import("../src/db");
+    const { sharedBrake } = await import("../src/auth");
+    const add = (ip: string, ok: 0 | 1) => db.query("INSERT INTO login_attempts (ip, ts, ok) VALUES (?, ?, ?)").run(ip, Date.now(), ok);
+    const timed = async (n: number, ip: string) => { const t = Date.now(); const r = await Promise.all(Array.from({ length: n }, () => sharedBrake(ip, 40))); return { ms: Date.now() - t, passed: r.filter(Boolean).length }; };
+    db.exec("DELETE FROM login_attempts");
+    expect((await timed(10, "198.51.100.1")).ms).toBeLessThan(40); // usage normal : aucune attente
+    for (let i = 0; i < 30; i++) add(`203.0.113.${i}`, 0);
+    const attack = await timed(25, "198.51.100.1");
+    expect(attack.passed).toBe(20); // au-delà de 20 en attente : refus immédiat
+    expect(attack.ms).toBeGreaterThanOrEqual(20 * 38);
+    add("192.0.2.7", 1);
+    expect(await timed(3, "192.0.2.7")).toMatchObject({ passed: 3, ms: expect.any(Number) });
+    expect((await timed(3, "192.0.2.7")).ms).toBeLessThan(40);
+    db.exec("DELETE FROM login_attempts");
   });
 });

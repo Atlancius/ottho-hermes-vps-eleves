@@ -1,4 +1,4 @@
-// Écran de chargement « Hermès » — un seul composant pour tous les temps d'attente.
+// Écran de chargement « Hermès » : un seul composant pour tous les temps d'attente.
 //
 //   <HermesLoader />                                   scène plein cadre (pluie de télégrammes, robot messager, légende décodée)
 //   <HermesLoader variant="sobre" />                   attente courte : rien pendant 600 ms, puis fondu de 300 ms
@@ -95,22 +95,6 @@ export function HermesLoader({ label = "Hermès prépare ton cockpit…", meta, 
           )}
         </div>
       </div>
-    </div>
-  );
-}
-
-/** Attente sur une ligne (cartes, modales) : invisible 600 ms, puis segments en comète et légende décodée. */
-export function HermesLine({ label = "Chargement…", delay = 600 }: { label?: string; delay?: number }) {
-  const reduced = useMediaQuery("(prefers-reduced-motion: reduce)");
-  return (
-    <div className="loading hl-line" role="status" aria-live="polite" style={{ "--hl-delay": `${delay}ms` } as CSSProperties}>
-      <span className="hl-bar is-indeterminate" aria-hidden="true">
-        {Array.from({ length: 5 }, (_, i) => (
-          <i key={i} style={{ "--i": i } as CSSProperties} />
-        ))}
-      </span>
-      <span className="sr-only">{label}</span>
-      <Decoded text={label} still={reduced} startAfter={delay} />
     </div>
   );
 }
@@ -233,7 +217,7 @@ function SegmentBar({ progress, small }: { progress?: number; small?: boolean })
 }
 
 // ---------------------------------------------------------------------------
-// Pluie de télégrammes (canvas) : chiffres, flèches, @, ✉, ☿ — discrets, couleurs du thème.
+// Pluie de télégrammes (canvas) : chiffres, flèches, @, ✉, ☿, discrets, couleurs du thème.
 // ---------------------------------------------------------------------------
 
 type Drop = { y: number; speed: number; len: number; glyphs: string[]; active: boolean; wait: number };

@@ -2,7 +2,6 @@ import { createHmac, randomBytes } from "node:crypto";
 import { type CellEntry, type CellId, type CellMeta, type CellSecret, loadCells } from "./config";
 
 let cells: Map<CellId, CellEntry> = loadCells();
-export function reloadCells() { cells = loadCells(); }
 /** Remplace le registre (tests). */
 export function setCellsForTest(m: Map<CellId, CellEntry>) { cells = m; }
 export function cell(id: string): CellSecret | undefined { return cells.get(id)?.secret; }

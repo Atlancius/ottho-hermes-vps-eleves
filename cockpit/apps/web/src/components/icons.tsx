@@ -129,12 +129,6 @@ export const IconMemory = ({ size }: P) => (
     <path d="M12 4.5v15" />
   </Svg>
 );
-export const IconBook = ({ size }: P) => (
-  <Svg size={size}>
-    <path d="M4.5 5.5A1.5 1.5 0 0 1 6 4h13.5v14H6a1.5 1.5 0 0 0-1.5 1.5z" />
-    <path d="M4.5 19.5A1.5 1.5 0 0 0 6 21h13.5v-3M9 8h6" />
-  </Svg>
-);
 export const IconServer = ({ size }: P) => (
   <Svg size={size}>
     <rect x="3.5" y="4" width="17" height="7" rx="2" />
@@ -151,12 +145,6 @@ export const IconFile = ({ size }: P) => (
   <Svg size={size}>
     <path d="M14 3.5H7A1.5 1.5 0 0 0 5.5 5v14A1.5 1.5 0 0 0 7 20.5h10a1.5 1.5 0 0 0 1.5-1.5V8z" />
     <path d="M14 3.5V8h4.5" />
-  </Svg>
-);
-export const IconTerminal = ({ size }: P) => (
-  <Svg size={size}>
-    <rect x="3" y="4.5" width="18" height="15" rx="2.5" />
-    <path d="m7 9.5 3 2.5-3 2.5M12.5 15h4.5" />
   </Svg>
 );
 export const IconWrench = ({ size }: P) => (
@@ -225,17 +213,6 @@ export const IconSparkle = ({ size = 16 }: P) => (
   <Svg size={size}>
     <path d="M12 3.5c.6 4.2 2.3 6 6.5 6.5-4.2.6-5.9 2.3-6.5 6.5-.6-4.2-2.3-5.9-6.5-6.5 4.2-.5 5.9-2.3 6.5-6.5" />
     <path d="M18.5 15.5c.3 1.8 1 2.6 2.8 2.8-1.8.3-2.5 1-2.8 2.8-.3-1.8-1-2.5-2.8-2.8 1.8-.2 2.5-1 2.8-2.8" />
-  </Svg>
-);
-export const IconCalendar = ({ size = 16 }: P) => (
-  <Svg size={size}>
-    <rect x="3.5" y="5" width="17" height="15.5" rx="2.5" />
-    <path d="M3.5 10h17M8 3v4M16 3v4" />
-  </Svg>
-);
-export const IconUpload = ({ size = 16 }: P) => (
-  <Svg size={size}>
-    <path d="M12 15.5V4M7 8.5l5-5 5 5M4.5 15v3.5A1.5 1.5 0 0 0 6 20h12a1.5 1.5 0 0 0 1.5-1.5V15" />
   </Svg>
 );
 export const IconShield = ({ size = 16 }: P) => (

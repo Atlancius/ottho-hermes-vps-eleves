@@ -37,8 +37,6 @@ export const NAV: NavGroup[] = [
   },
 ];
 
-export const NAV_ITEMS: NavItem[] = NAV.flatMap((g) => g.items);
-
 /** Menu filtré selon les fonctions activées. */
 export function navFor(has: (f: Feature) => boolean): NavGroup[] {
   return NAV.map((g) => ({ ...g, items: g.items.filter((it) => !it.feature || it.feature.some(has)) })).filter((g) => g.items.length > 0);

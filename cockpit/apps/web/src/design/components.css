@@ -1,4 +1,4 @@
-/* Cockpit Hermes — composants de base (classes partagées par toutes les pages). */
+/* Cockpit Hermes, composants de base (classes partagées par toutes les pages). */
 
 /* ---------- Page et en-tête ---------- */
 
@@ -421,7 +421,6 @@ button.card:active {
 }
 
 /* Puce de cellule : pastille à la couleur exacte de la cellule + nom en mono. */
-.chip,
 .chip-cell {
   display: inline-flex;
   align-items: center;
@@ -1230,23 +1229,6 @@ select.input {
   }
 }
 
-/* Panneau latéral (Sheet) : sur mobile, monte depuis le bas. */
-.sheet {
-  margin: 0 0 0 auto;
-  height: 100dvh;
-  max-height: 100dvh;
-  width: min(520px, 100vw);
-  border-radius: var(--r-xl) 0 0 var(--r-xl);
-}
-.sheet[open] {
-  animation: sheet-in 0.28s var(--ease-out);
-}
-@keyframes sheet-in {
-  from {
-    transform: translateX(24px);
-    opacity: 0;
-  }
-}
 @media (max-width: 640px) {
   .modal {
     width: 100vw;
@@ -1257,9 +1239,6 @@ select.input {
   }
   .modal[open] {
     animation: sheet-up 0.28s var(--ease-out);
-  }
-  .sheet {
-    height: auto;
   }
   @keyframes sheet-up {
     from {

@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { env, secureCookies } from "./config";
 import { knownCell } from "./cells";
-import { db } from "./db";
+import { sessionAlive, touchSession } from "./channels";
 
 // Origine séparée pour les écrans natifs (revue sécurité H1).
 // Le cockpit (origine principale) délivre un ticket à usage unique (60 s) ; l'hôte natif l'échange contre un cookie
@@ -13,8 +13,10 @@ const NATIVE_COOKIE = "cockpit_nsid";
 const tickets = new Map<string, { parent: string; username: string; next: string; exp: number }>();
 const nsessions = new Map<string, { parent: string; username: string; exp: number }>();
 
+const originOf = (s: string) => { try { return new URL(s).origin; } catch { return ""; } };
+export const nativeOrigin = originOf(env.COCKPIT_NATIVE_ORIGIN);
+export const publicOrigin = originOf(env.COCKPIT_PUBLIC_ORIGIN);
 export const nativeHost = (() => { try { return env.COCKPIT_NATIVE_ORIGIN ? new URL(env.COCKPIT_NATIVE_ORIGIN).host : ""; } catch { return ""; } })();
-export const mainHost = (() => { try { return new URL(env.COCKPIT_PUBLIC_ORIGIN).host; } catch { return ""; } })();
 export const nativeEnabled = () => !!nativeHost;
 
 export function isSafeNext(next: string): boolean {
@@ -24,16 +26,10 @@ export function isSafeNext(next: string): boolean {
 
 export function issueTicket(parentIdHash: string, username: string, next: string): string {
   const now = Date.now();
-  for (const [k, v] of tickets) if (v.exp < now) tickets.delete(k);
+  for (const m of [tickets, nsessions]) for (const [k, v] of m) if (v.exp < now) m.delete(k);
   const t = randomBytes(24).toString("base64url");
   tickets.set(sha(t), { parent: parentIdHash, username, next, exp: now + 60_000 });
   return `${env.COCKPIT_NATIVE_ORIGIN}/_native/auth?ticket=${t}`;
-}
-
-function parentAlive(idHash: string): boolean {
-  const row = db.query<{ expires_at: number; last_seen: number }, [string]>("SELECT expires_at, last_seen FROM sessions WHERE id_hash = ?").get(idHash);
-  const now = Date.now();
-  return !!row && row.expires_at > now && now - row.last_seen <= env.COCKPIT_SESSION_IDLE_MIN * 60_000;
 }
 
 /** Échange du ticket : pose le cookie de l'hôte natif et redirige vers l'écran demandé. */
@@ -42,21 +38,22 @@ export function redeemTicket(req: Request): Response {
   const t = url.searchParams.get("ticket") ?? "";
   const rec = tickets.get(sha(t));
   tickets.delete(sha(t));
-  if (!rec || rec.exp < Date.now() || !parentAlive(rec.parent)) return new Response("Ticket invalide ou expiré : rouvre l'écran depuis le cockpit.", { status: 403 });
+  if (!rec || rec.exp < Date.now() || !sessionAlive(rec.parent)) return new Response("Ticket invalide ou expiré : rouvre l'écran depuis le cockpit.", { status: 403 });
   const sid = randomBytes(32).toString("base64url");
   nsessions.set(sha(sid), { parent: rec.parent, username: rec.username, exp: Date.now() + env.COCKPIT_SESSION_MAX_H * 3600_000 });
   const cookie = `${NATIVE_COOKIE}=${sid}; Path=/; HttpOnly; SameSite=Strict${secureCookies ? "; Secure" : ""}; Max-Age=${env.COCKPIT_SESSION_MAX_H * 3600}`;
   return new Response(null, { status: 302, headers: { Location: rec.next, "Set-Cookie": cookie, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
 }
 
-export function readNativeSession(req: Request): { username: string } | null {
+export function readNativeSession(req: Request): { username: string; session: string } | null {
   const raw = req.headers.get("cookie") ?? "";
   const m = raw.split(/;\s*/).find((p) => p.startsWith(`${NATIVE_COOKIE}=`));
   if (!m) return null;
   const key = sha(m.slice(NATIVE_COOKIE.length + 1));
   const s = nsessions.get(key);
-  if (!s || s.exp < Date.now() || !parentAlive(s.parent)) { nsessions.delete(key); return null; }
-  return { username: s.username };
+  if (!s || s.exp < Date.now() || !sessionAlive(s.parent)) { nsessions.delete(key); return null; }
+  touchSession(s.parent); // travailler dans l'écran natif compte comme une activité
+  return { username: s.username, session: s.parent };
 }
 
 /** En-têtes des réponses natives : cadrage autorisé uniquement par le cockpit. */

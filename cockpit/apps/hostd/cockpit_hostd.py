@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""cockpit-hostd — démon hôte (root) du cockpit Hermes, édition apprenant.
+"""cockpit-hostd : démon hôte (root) du cockpit Hermes, édition apprenant.
 
 Catalogue fermé d'opérations exposé sur un socket unix local, une requête JSON par connexion.
 Python 3.12+, bibliothèque standard uniquement. Voir README.md pour le catalogue et la sécurité.
@@ -18,6 +18,7 @@ import argparse
 import base64
 import binascii
 import copy
+import errno
 import fnmatch
 import hashlib
 import hmac
@@ -50,30 +51,18 @@ DEFAULT_CONFIG_PATH = "/etc/cockpit-hostd/config.json"
 
 ACTIONS = ("start", "stop", "restart")
 
-# Fonctions activables par `features`. Seules files, storage et notify portent des opérations dans
-# cette édition ; les autres noms restent acceptés (configurations communes aux éditions) mais
-# n'activent rien.
-FEATURES = ("files", "storage", "publication", "galaxy", "sas", "console", "heavy", "alignment",
-            "backups", "notify")
-DEFAULT_FEATURES = ("files", "storage", "notify")
+# Fonctions activables par `features` ; un autre nom est refusé au démarrage.
+FEATURES = ("files", "storage", "notify")
+DEFAULT_FEATURES = FEATURES
 
 # Opération → fonction requise. Les opérations absentes de cette table forment le cœur (toujours actif).
 OP_FEATURE = {
     **{op: "files" for op in ("fs_zones", "fs_list", "fs_read", "fs_write_text", "fs_mkdir", "fs_rename",
-                              "fs_move", "fs_upload", "fs_trash", "trash_list", "trash_restore", "trash_empty")},
+                              "fs_move", "fs_upload", "fs_download", "fs_trash", "trash_list", "trash_restore",
+                              "trash_empty")},
     "storage": "storage", "cleanup_preview": "storage", "cleanup_run": "storage",
     "notify": "notify",
 }
-
-# Opérations des autres éditions : réponse `disabled` (et non `unknown_op`) pour que le client sache
-# qu'il parle à un démon valide mais réduit.
-LEGACY_OPS = frozenset((
-    "publication_state", "publication_stop", "publication_hold", "publication_day", "publication_days",
-    "galaxy_list", "galaxy_read", "galaxy_search",
-    "sas_list", "console_request", "console_request_status", "console_list", "console_log", "console_attach",
-    "heavy_list", "heavy_request", "heavy_status", "restic_snapshots",
-    "alignment_last", "alignment_run", "alignment_status", "backups", "crons", "alerts_recent",
-))
 
 # Cellules Hermes : identifiant court en minuscules, 8 au plus.
 CELL_NAME_RE = re.compile(r"^[a-z][a-z0-9-]{0,30}$")
@@ -186,8 +175,6 @@ def validate_config(cfg: dict) -> dict:
     feats = cfg.get("features")
     need(isinstance(feats, list) and all(isinstance(f, str) for f in feats),
          "features doit être une liste de noms")
-    # Ancien nom accepté : « brainos » est devenu « galaxy » le 2026-11-06.
-    feats = cfg["features"] = ["galaxy" if f == "brainos" else f for f in feats]
     bad = [f for f in feats if f not in FEATURES]
     need(not bad, f"fonction(s) inconnue(s) dans features : {', '.join(map(repr, bad))} "
                   f"(permises : {', '.join(FEATURES)})")
@@ -290,26 +277,35 @@ class HostdError(Exception):
         self.extra = extra
 
 
+# (textes dont l'un est forcément présent, expression, remplacement). Le premier filtre, instantané, évite les
+# expressions sur les gros fichiers ordinaires ; vide = expression toujours essayée. Aucune expression ne revient
+# en arrière sur toute la ligne : un agent ne doit pas pouvoir bloquer le démon avec un fichier piégé.
+_SECRET_WORDS = r"KEY|TOKEN|SECRET|PASSWORD|PASSWD|PASS|PWD|CREDENTIALS?|AUTH|COOKIE"
 _SECRET_PATTERNS = [
     # Jetons Telegram : bot123456:AAAA…
-    (re.compile(r"bot\d+:[A-Za-z0-9_-]+"), "bot***"),
-    (re.compile(r"\b\d{6,12}:[A-Za-z0-9_-]{30,}\b"), "***"),
+    (("bot",), re.compile(r"bot\d+:[A-Za-z0-9_-]+"), "bot***"),
+    ((), re.compile(r"\b\d{6,12}:[A-Za-z0-9_-]{30,}\b"), "***"),
     # Identifiants dans une URL
-    (re.compile(r"(?i)\b([a-z][a-z0-9+.-]*://)[^/\s:@]+:[^/\s@]+@"), r"\1***:***@"),
+    (("://",), re.compile(r"(?i)\b([a-z][a-z0-9+.-]{0,30}://)[^/\s:@]+:[^/\s@]+@"), r"\1***:***@"),
     # En-têtes d'authentification
-    (re.compile(r"(?i)\b(authorization|proxy-authorization|x-api-key|api-key|cookie|set-cookie)(\s*:\s*)\S.*"),
+    (("authorization", "api-key", "cookie"),
+     re.compile(r"(?i)\b(authorization|proxy-authorization|x-api-key|api-key|cookie|set-cookie)(\s*:\s*)\S.*"),
      r"\1\2***"),
-    (re.compile(r"(?i)\bbearer\s+[A-Za-z0-9._~+/=-]+"), "Bearer ***"),
+    (("bearer",), re.compile(r"(?i)\bbearer\s+[A-Za-z0-9._~+/=-]+"), "Bearer ***"),
     # Préfixes de clés connus
-    (re.compile(r"\b(?:sk-[A-Za-z0-9_-]{16,}|sk-ant-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{20,}|gho_[A-Za-z0-9]{20,}"
+    (("sk-", "ghp_", "gho_", "github_pat_", "xox", "akia", "glpat-"),
+     re.compile(r"\b(?:sk-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{20,}|gho_[A-Za-z0-9]{20,}"
                 r"|github_pat_\w{20,}|xox[abprs]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16}|glpat-[\w-]{20,})"), "***"),
     # JSON : "api_key": "valeur"
-    (re.compile(r'(?i)("[^"\n]*(?:key|token|secret|passw(?:or)?d|credential)[^"\n]*"\s*:\s*)"[^"\n]*"'), r'\1"***"'),
+    (("key", "token", "secret", "passw", "credential"),
+     re.compile(r'(?i)("(?=[^"\n]*(?:key|token|secret|passw(?:or)?d|credential))[^"\n]*"\s*:\s*)"[^"\n]*"'),
+     r'\1"***"'),
     # Affectations NOM_KEY=valeur, TOKEN=…, PASSWORD=…
-    (re.compile(r"(?i)\b([A-Z0-9_]*(?:KEY|TOKEN|SECRET|PASSWORD|PASSWD|PASS|PWD|CREDENTIALS?|AUTH|COOKIE)"
-                r"[A-Z0-9_]*)(\s*=\s*)(\"[^\"]*\"|'[^']*'|\S+)"), r"\1\2***"),
+    (("=",), re.compile(r"(?i)\b(?=[A-Z0-9_]+\s*=)(?=[A-Z0-9_]*(?:" + _SECRET_WORDS + r"))([A-Z0-9_]+)"
+                        r"(\s*=\s*)(\"[^\"]*\"|'[^']*'|\S+)"), r"\1\2***"),
     # Options en ligne de commande : --token xxx, --password=xxx
-    (re.compile(r"(?i)(--?(?:api-?key|token|secret|password|passwd|pass)(?:=|\s+))(\S+)"), r"\1***"),
+    (("-api", "-token", "-secret", "-pass"),
+     re.compile(r"(?i)(--?(?:api-?key|token|secret|password|passwd|pass)(?:=|\s+))(\S+)"), r"\1***"),
 ]
 
 
@@ -317,8 +313,10 @@ def mask_secrets(text: str) -> str:
     """Masque tout ce qui ressemble à un secret. Préférer masquer trop que pas assez."""
     if not text:
         return text
-    for rx, repl in _SECRET_PATTERNS:
-        text = rx.sub(repl, text)
+    low = text.lower()
+    for needles, rx, repl in _SECRET_PATTERNS:
+        if not needles or any(n in low for n in needles):
+            text = rx.sub(repl, text)
     return text
 
 
@@ -421,7 +419,6 @@ _AMBIGUOUS_RES = [
     re.compile(r"[-+]?0[0-9_]+"),                       # octal YAML 1.1
     re.compile(r"[-+]?0[xXbBoO][0-9a-fA-F_]+"),          # hexadécimal, binaire
     re.compile(r"[-+]?[0-9][0-9_]*(?::[0-5]?[0-9])+(?:\.[0-9_]*)?"),  # sexagésimal
-    re.compile(r"[0-9]{4}-[0-9]{1,2}-[0-9]{1,2}(?:[Tt ].*)?"),        # dates
     re.compile(r"[-+]?(?:[0-9][0-9_]*)?\.?[0-9_]*[eE][-+]?[0-9]+"),   # exposant
     re.compile(r"[-+]?\.(?:inf|Inf|INF)|\.(?:nan|NaN|NAN)"),
     re.compile(r"=|<<"),
@@ -797,8 +794,19 @@ def mini_yaml_load(text: str):
     return _MiniYaml(text).parse()
 
 
+def _pyyaml_loader(yaml):
+    """SafeLoader sans type date : `updated: 2026-12-27` écrit à la main reste une chaîne. Un objet `date` n'a
+    pas de forme JSON et rendait toute l'organisation illisible depuis le cockpit."""
+    class Loader(yaml.SafeLoader):
+        pass
+    Loader.yaml_implicit_resolvers = {
+        first: [(tag, rx) for tag, rx in resolvers if tag != "tag:yaml.org,2002:timestamp"]
+        for first, resolvers in yaml.SafeLoader.yaml_implicit_resolvers.items()}
+    return Loader
+
+
 def yaml_load(text: str, force_mini: bool = False):
-    """Charge du YAML avec PyYAML (safe_load) si présent, sinon avec le mini-parseur.
+    """Charge du YAML avec PyYAML (chargeur sûr, dates laissées en texte) si présent, sinon avec le mini-parseur.
     Renvoie (document, nom_du_parseur)."""
     if not force_mini:
         try:
@@ -807,7 +815,7 @@ def yaml_load(text: str, force_mini: bool = False):
             yaml = None
         if yaml is not None:
             try:
-                return yaml.safe_load(text), "pyyaml"
+                return yaml.load(text, Loader=_pyyaml_loader(yaml)), "pyyaml"
             except yaml.YAMLError as exc:
                 mark = getattr(exc, "problem_mark", None)
                 where = f"ligne {mark.line + 1} : " if mark else ""
@@ -816,7 +824,7 @@ def yaml_load(text: str, force_mini: bool = False):
 
 
 # --------------------------------------------------------------------------------------------
-# Validation d'organisation.yaml (mêmes exigences que le hook team_perimeter.py, et plus)
+# Validation d'organisation.yaml (mêmes exigences que le hook team_perimeter.py du kit, et plus)
 # --------------------------------------------------------------------------------------------
 
 ORG_ROLES = {"maitre", "cadre", "equipe", "perso", "systeme"}
@@ -825,10 +833,24 @@ ORG_STATUS = {"active", "sleeping"}
 ORG_ID_RE = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
 
 
+NOT_JSON_MESSAGE = "valeur d'un type non pris en charge (date, binaire, ensemble…), mettez-la entre guillemets"
+
+
+def json_safe(doc) -> bool:
+    """Vrai si le document YAML a une forme JSON : c'est sous cette forme que le cockpit le lit."""
+    try:
+        json.dumps(doc, allow_nan=False)
+    except (TypeError, ValueError):
+        return False
+    return True
+
+
 def validate_org(doc) -> list[str]:
     errors: list[str] = []
     if not isinstance(doc, dict):
         return ["le document doit être un mapping"]
+    if not json_safe(doc):
+        return [NOT_JSON_MESSAGE]
     if type(doc.get("version")) is not int or doc.get("version") != 1:
         errors.append("version absente ou différente de 1")
     cells = doc.get("cells")
@@ -983,7 +1005,7 @@ def sanitize_args(op: str | None, args) -> object:
                 "profile": args.get("profile") if isinstance(args.get("profile"), str) else None, "token": "***"}
     if op in ("fs_upload", "fs_write_text"):
         out = {k: (mask_secrets(v)[:200] if isinstance(v, str) else v) for k, v in args.items()
-               if k in ("zone", "path", "offset", "final", "size", "expected_sha256")}
+               if k in ("zone", "path", "offset", "final", "size", "expected_sha256", "create")}
         blob = args.get("data_b64") if op == "fs_upload" else args.get("content")
         out["data_len"] = len(blob) if isinstance(blob, str) else None
         return out
@@ -1107,9 +1129,16 @@ O_NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)
 O_NONBLOCK = getattr(os, "O_NONBLOCK", 0)
 O_BINARY = getattr(os, "O_BINARY", 0)
 CLEANUP_ITEMS = ("docker_build_cache", "docker_dangling_images", "archived_logs", "trash")
-_UPLOAD_OP_RE = re.compile(rb'"op"\s*:\s*"fs_upload"')
-_WRITE_TEXT_OP_RE = re.compile(rb'"op"\s*:\s*"fs_write_text"')
-TOO_LARGE_TEXT_MESSAGE = "Texte supérieur à 64 Ko : passe par fs_upload (morceaux de 8 Mo) vers un nouveau nom."
+LARGE_OPS = ("fs_upload", "fs_write_text")  # seules opérations dont la requête peut dépasser 64 Ko
+_LARGE_OP_RE = re.compile(rb'"op"\s*:\s*"(?:' + "|".join(LARGE_OPS).encode() + rb')"')
+EXISTS_MESSAGE = "Un fichier porte déjà ce nom."
+DOWNLOAD_CHUNK = 1 << 20        # un morceau par requête : la mémoire du démon ne dépend pas de la taille du fichier
+DOWNLOAD_SCAN_MAX = 100 << 20   # texte contrôlé en moins de deux minutes, quota processeur du service compris
+DOWNLOAD_TTL_S = 600
+DOWNLOAD_ID_RE = re.compile(r"[0-9a-f]{32}")
+DOWNLOAD_SCAN_OVERLAP = 4096    # un secret à cheval sur deux blocs est vu en entier
+DOWNLOAD_SECRET_MESSAGE = ("Ce fichier contient un secret (clé, jeton ou mot de passe) : le cockpit ne le télécharge pas. "
+                           "Retire le secret du fichier, ou récupère-le en SSH depuis ton terminal.")
 
 
 def parse_size_bytes(text: str) -> int | None:
@@ -1297,8 +1326,10 @@ class FilesMixin:
             return "file"
         return "other"
 
-    def _write_file_at(self, d: _Dir, name: str, data: bytes, uid: int, gid: int, mode: int = 0o644):
-        """Écriture atomique dans `d` : temporaire O_EXCL, fsync, propriétaire de la zone, renommage."""
+    def _write_file_at(self, d: _Dir, name: str, data: bytes, uid: int, gid: int, mode: int = 0o644,
+                       exclusive: bool = False):
+        """Écriture atomique dans `d` : temporaire O_EXCL, fsync, propriétaire de la zone, renommage.
+        `exclusive` : lève FileExistsError si le nom est déjà pris, même apparu entre-temps."""
         tmp = TMP_PREFIX + uuid.uuid4().hex
         fd = d.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         try:
@@ -1314,23 +1345,34 @@ class FilesMixin:
                 os.close(fd)
             if not hasattr(os, "fchmod"):
                 os.chmod(d.full(tmp), mode)
-            d.replace(tmp, name)
+            if exclusive:  # un lien dur, contrairement au renommage, n'écrase jamais un fichier existant
+                os.link(d.p(tmp), d.p(name), src_dir_fd=d.fd, dst_dir_fd=d.fd)
+                os.unlink(d.p(tmp), dir_fd=d.fd)  # notre propre temporaire uniquement
+            else:
+                d.replace(tmp, name)
         except BaseException:
             if d.exists(tmp):
                 os.unlink(d.p(tmp), dir_fd=d.fd)  # notre propre temporaire uniquement
             raise
 
-    def _read_at(self, d: _Dir, name: str, limit: int) -> tuple[bytes, os.stat_result]:
+    @staticmethod
+    def _open_regular(d: _Dir, name: str) -> int:
+        """Descripteur de lecture d'un fichier régulier de `d`, sans suivre de lien."""
         try:
             fd = d.open(name, os.O_RDONLY | O_NONBLOCK)
         except FileNotFoundError:
             raise HostdError("not_found", "fichier introuvable") from None
         except OSError:
             raise HostdError("not_allowed", "lecture refusée (lien symbolique ou fichier spécial)") from None
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            os.close(fd)
+            raise HostdError("not_allowed", "pas un fichier régulier")
+        return fd
+
+    def _read_at(self, d: _Dir, name: str, limit: int) -> tuple[bytes, os.stat_result]:
+        fd = self._open_regular(d, name)
         try:
             st = os.fstat(fd)
-            if not stat.S_ISREG(st.st_mode):
-                raise HostdError("not_allowed", "pas un fichier régulier")
             chunks, left = [], limit
             while left > 0:
                 b = os.read(fd, min(left, 1 << 20))
@@ -1413,8 +1455,79 @@ class FilesMixin:
                        mime=mime or "application/octet-stream", editable=False)
         return out
 
+    @staticmethod
+    def _find_secret(fd: int, size: int) -> bool:
+        """Cherche un secret dans un fichier texte, bloc par bloc. Un octet nul classe le fichier en binaire :
+        comme à l'aperçu, il est rendu tel quel."""
+        tail, done = b"", 0
+        os.lseek(fd, 0, os.SEEK_SET)
+        while done < size:
+            block = os.read(fd, min(DOWNLOAD_CHUNK, size - done))
+            if not block:
+                break
+            done += len(block)
+            if b"\x00" in block:
+                return False
+            text = (tail + block).decode("latin-1")  # un octet = un caractère : aucun souci de coupure
+            if mask_secrets(text) != text:
+                return True
+            tail = block[-DOWNLOAD_SCAN_OVERLAP:]
+            if done >= DOWNLOAD_SCAN_MAX and done < size:
+                raise HostdError("too_large", f"Fichier texte de plus de {DOWNLOAD_SCAN_MAX >> 20} Mo : trop gros pour être "
+                                              "contrôlé ici, récupère-le en SSH.")
+        return False
+
+    def op_fs_download(self, args):
+        """Un morceau du contenu exact d'un fichier. Le premier appel (sans `id`) contrôle tout le fichier et fige sa
+        taille ; les suivants présentent l'`id` reçu et sont refusés si le fichier a été remplacé."""
+        _keys(args, required=("zone", "path"), optional=("offset", "id"))
+        z = self._zone(args["zone"])
+        parts = self._parts(args["path"], allow_empty=False)
+        offset = _int(args, "offset", 0, 1 << 53, 0)
+        did = None if args.get("id") is None else _pattern(args, "id", DOWNLOAD_ID_RE, "id")
+        if did is None and offset:
+            raise HostdError("invalid_args", "id manquant")
+        d, name = self._open_parent(z, parts)
+        with d:
+            fd = self._open_regular(d, name)
+        try:
+            st = os.fstat(fd)
+            now = time.monotonic()
+            if did is None:
+                if self._find_secret(fd, st.st_size):
+                    raise HostdError("secret_content", DOWNLOAD_SECRET_MESSAGE)
+                did, size, stamp = uuid.uuid4().hex, st.st_size, st.st_mtime_ns
+            else:
+                with self._downloads_lock:
+                    ref = self._downloads.get(did)
+                if ref is None or now - ref["at"] > DOWNLOAD_TTL_S:
+                    raise HostdError("not_found", "téléchargement expiré : recommencer")
+                size, stamp = ref["size"], ref["mtime"]
+                # Un journal qui s'allonge reste téléchargeable (on s'arrête à la taille figée au départ).
+                if ref["file"] != (st.st_dev, st.st_ino) or st.st_size < size or (
+                        st.st_size == size and st.st_mtime_ns != stamp):
+                    raise HostdError("conflict", "le fichier a changé pendant le téléchargement : recommencer")
+            with self._downloads_lock:
+                self._downloads[did] = {"file": (st.st_dev, st.st_ino), "size": size, "mtime": stamp, "at": now}
+                for old in [k for k, v in self._downloads.items() if now - v["at"] > DOWNLOAD_TTL_S]:
+                    del self._downloads[old]
+            os.lseek(fd, offset, os.SEEK_SET)
+            data = b""
+            while len(data) < min(DOWNLOAD_CHUNK, size - offset):
+                b = os.read(fd, min(DOWNLOAD_CHUNK, size - offset) - len(data))
+                if not b:
+                    raise HostdError("conflict", "le fichier a changé pendant le téléchargement : recommencer")
+                data += b
+        finally:
+            os.close(fd)
+        return {"id": did, "name": name, "size": size, "offset": offset,
+                "mime": mimetypes.guess_type(name)[0] or "application/octet-stream",
+                "data_b64": base64.b64encode(data).decode("ascii"), "final": offset + len(data) >= size}
+
     def op_fs_write_text(self, args):
-        _keys(args, required=("zone", "path", "content"), optional=("expected_sha256",))
+        """Enregistre un texte. Fichier neuf : `create`. Fichier existant : l'empreinte lue est obligatoire,
+        pour ne jamais écraser un contenu que l'utilisateur n'a pas vu."""
+        _keys(args, required=("zone", "path", "content"), optional=("expected_sha256", "create"))
         z = self._zone(args["zone"], write=True)
         parts = self._parts(args["path"], allow_empty=False)
         content = args["content"]
@@ -1423,14 +1536,20 @@ class FilesMixin:
         data = content.encode("utf-8")
         if len(data) > self.cfg["fs"]["max_write_bytes"]:
             raise HostdError("too_large_use_upload", "contenu trop volumineux pour fs_write_text : utiliser fs_upload")
+        create = "create" in args and _bool(args, "create")
         expected = None
         if args.get("expected_sha256") is not None:
             expected = _pattern(args, "expected_sha256", SHA256_RE, "expected_sha256")
+        if create and expected is not None:
+            raise HostdError("invalid_args", "create et expected_sha256 s'excluent")
         d, name = self._open_parent(z, parts)
         with d, self.write_lock:
-            current = None
+            current, mode = None, 0o644
             if d.exists(name):
-                current, _ = self._read_at(d, name, self.cfg["fs"]["max_write_bytes"] + 1)
+                if expected is None:
+                    raise HostdError("exists", EXISTS_MESSAGE)
+                current, st = self._read_at(d, name, self.cfg["fs"]["max_write_bytes"] + 1)
+                mode = stat.S_IMODE(st.st_mode) & 0o777  # un script reste exécutable, un fichier privé reste privé
                 try:
                     cur_text = current.decode("utf-8")
                 except UnicodeDecodeError:
@@ -1440,7 +1559,10 @@ class FilesMixin:
             cur_sha = hashlib.sha256(current or b"").hexdigest()
             if expected is not None and not hmac.compare_digest(cur_sha, expected):
                 raise HostdError("conflict", "le fichier a changé depuis la lecture", current_sha256=cur_sha)
-            self._write_file_at(d, name, data, z["uid"], z["gid"])
+            try:
+                self._write_file_at(d, name, data, z["uid"], z["gid"], mode, exclusive=current is None)
+            except FileExistsError:
+                raise HostdError("exists", EXISTS_MESSAGE) from None
         return {"message": "fichier enregistré", "path": self._rel(parts), "sha256": hashlib.sha256(data).hexdigest()}
 
     def op_fs_mkdir(self, args):
@@ -1481,7 +1603,7 @@ class FilesMixin:
                 try:
                     sd.rename(sname, dd, dname)
                 except OSError as exc:
-                    if getattr(exc, "errno", None) == 18:  # EXDEV
+                    if exc.errno == errno.EXDEV:
                         raise HostdError("cross_device", "déplacement entre deux disques non pris en charge") from None
                     raise HostdError("io_error", f"déplacement impossible ({type(exc).__name__})") from None
         return {"message": "élément déplacé", "path": self._rel(dst_parts)}
@@ -1579,12 +1701,10 @@ class FilesMixin:
         z = self._zone(args["zone"], write=True)
         parts = self._parts(args["path"], allow_empty=False)
         d, name = self._open_parent(z, parts)
-        with d:
+        with d, self.write_lock:
             if not d.exists(name):
                 raise HostdError("not_found", "élément introuvable")
-            full = d.full(name)
-        with self.write_lock:
-            self.trash(full)
+            self._to_trash(d, name)
         return {"message": "élément mis à la corbeille", "path": self._rel(parts)}
 
     # ---- corbeille root --------------------------------------------------------------------
@@ -1592,6 +1712,60 @@ class FilesMixin:
     def _trash_dirs(self):
         home = self.paths["trash_home"]
         return os.path.join(home, "info"), os.path.join(home, "files")
+
+    def _to_trash(self, d: _Dir, name: str) -> None:
+        """Déplace `name` du dossier ouvert `d` vers la corbeille root (format freedesktop, lu par trash-cli).
+
+        Tout passe par descripteurs : appeler `trash-put` avec un chemin laisserait à un agent le temps de
+        remplacer un dossier parent par un lien, et root déplacerait alors un fichier hors de la zone."""
+        info_dir, files_dir = self._trash_dirs()
+        try:
+            for p in (info_dir, files_dir):
+                os.makedirs(p, mode=0o700, exist_ok=True)
+            with _Dir(info_dir, []) as di, _Dir(files_dir, []) as df:
+                info = (f"[Trash Info]\nPath={urllib.parse.quote(d.full(name).encode('utf-8', 'surrogateescape'))}\n"
+                        f"DeletionDate={self.now().astimezone().strftime('%Y-%m-%dT%H:%M:%S')}\n").encode()
+                base = name if len(os.fsencode(name)) <= 200 else "element"
+                for n in range(1, 10000):
+                    tname = base if n == 1 else f"{base}_{n}"
+                    try:
+                        fd = di.open(tname + ".trashinfo", os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+                    except FileExistsError:
+                        continue
+                    try:
+                        os.write(fd, info)
+                    finally:
+                        os.close(fd)
+                    try:
+                        if df.exists(tname):
+                            raise FileExistsError(tname)
+                        d.rename(name, df, tname)
+                        return
+                    except BaseException as exc:
+                        os.unlink(di.p(tname + ".trashinfo"), dir_fd=di.fd)  # notre propre fiche, sans élément
+                        if not isinstance(exc, FileExistsError):
+                            raise
+        except OSError as exc:
+            if exc.errno == errno.EXDEV:
+                raise HostdError("cross_device", "la corbeille est sur un autre disque : élément laissé en place") from None
+            if exc.errno == errno.ENOENT:
+                raise HostdError("not_found", "élément introuvable") from None
+        raise HostdError("unavailable", "corbeille indisponible")
+
+    def _writable_zone_of(self, path: str) -> tuple[dict, list[str]] | None:
+        """Zone inscriptible (la plus précise) qui contient `path`, et chemin relatif découpé."""
+        norm = os.path.normpath(path)
+        best = None
+        for zid, z in self.cfg["zones"].items():
+            if not z["write"]:
+                continue
+            for root in {os.path.realpath(z["path"]), os.path.normpath(z["path"])}:
+                if norm != root and self._within(norm, root) and (best is None or len(root) > len(best[1])):
+                    best = (zid, root)
+        if best is None:
+            return None
+        return self._zone(best[0], write=True), self._parts(os.path.relpath(norm, best[1]).replace(os.sep, "/"),
+                                                            allow_empty=False)
 
     @staticmethod
     def _parse_trashinfo(raw: str) -> tuple[str | None, str | None]:
@@ -1646,7 +1820,6 @@ class FilesMixin:
             raise HostdError("invalid_args", "nom invalide")
         info_dir, files_dir = self._trash_dirs()
         info = os.path.join(info_dir, name + ".trashinfo")
-        src = os.path.join(files_dir, name)
         try:
             raw = read_small_file(info, 16384).decode("utf-8", "replace")
         except FileNotFoundError:
@@ -1656,22 +1829,32 @@ class FilesMixin:
             raise HostdError("io_error", "chemin d'origine illisible")
         if self._secret_path(orig) or is_secret_name(name):
             raise HostdError("secret", "chemin protégé (secret)")
-        if not os.path.lexists(src):
-            raise HostdError("not_found", "élément absent de la corbeille")
-        with self.write_lock:
-            if os.path.lexists(orig):
+        if ".." in re.split(r"[\\/]", orig):
+            raise HostdError("not_allowed", "chemin d'origine interdit (« .. »)")
+        target = self._writable_zone_of(orig)
+        if target is None:
+            raise HostdError("not_allowed", "Cet élément ne vient pas d'une zone modifiable du cockpit : restaure-le "
+                                            "depuis ton terminal (sudo trash-restore).")
+        try:
+            dst, dname = self._open_parent(*target)
+        except HostdError as exc:
+            if exc.code == "not_found":
+                raise HostdError("not_found", "le dossier d'origine n'existe plus") from None
+            raise
+        # Des descripteurs d'un bout à l'autre : un agent peut remplacer le dossier d'origine par un lien à tout
+        # moment, et root ne doit jamais écrire là où ce lien mène.
+        with dst, self.write_lock, _Dir(files_dir, []) as src:
+            if not src.exists(name):
+                raise HostdError("not_found", "élément absent de la corbeille")
+            if dst.exists(dname):
                 raise HostdError("exists", "l'emplacement d'origine est occupé")
-            parent = os.path.dirname(orig)
-            if not os.path.isdir(parent):
-                raise HostdError("not_found", "le dossier d'origine n'existe plus")
-            st = os.lstat(src)
             try:
-                os.rename(src, orig)  # même disque : propriétaire conservé
+                src.rename(name, dst, dname)  # propriétaire et droits conservés
             except OSError as exc:
-                if getattr(exc, "errno", None) != 18 or stat.S_ISDIR(st.st_mode):
-                    raise HostdError("io_error", f"restauration impossible ({type(exc).__name__})") from None
-                shutil.move(src, orig)
-                apply_owner(st.st_uid, st.st_gid, path=orig)
+                if exc.errno == errno.EXDEV:
+                    raise HostdError("cross_device", "la corbeille est sur un autre disque : restaure-le depuis ton "
+                                                     "terminal (sudo trash-restore)") from None
+                raise HostdError("io_error", f"restauration impossible ({type(exc).__name__})") from None
             done = os.path.join(self.paths["trash_home"], "cockpit-restored-info")
             os.makedirs(done, mode=0o700, exist_ok=True)
             os.replace(info, os.path.join(done, f"{name}.{self.now().strftime('%Y%m%dT%H%M%S')}.trashinfo"))
@@ -2309,6 +2492,8 @@ class Hostd(FilesMixin, StorageMixin, ProfilesMixin, ActivityMixin):
         self._cpu_prev = None
         self._cpu_lock = threading.Lock()
         self._notify_times: list[float] | None = None
+        self._downloads: dict[str, dict] = {}  # téléchargements en cours : fichier contrôlé, taille figée
+        self._downloads_lock = threading.Lock()
         self.upload_sem = threading.BoundedSemaphore(cfg["fs"]["max_concurrent_uploads"])
         self._storage_lock = threading.Lock()
         self._storage_data = None
@@ -2342,6 +2527,7 @@ class Hostd(FilesMixin, StorageMixin, ProfilesMixin, ActivityMixin):
             "fs_rename": self.op_fs_rename,
             "fs_move": self.op_fs_move,
             "fs_upload": self.op_fs_upload,
+            "fs_download": self.op_fs_download,
             "fs_trash": self.op_fs_trash,
             "trash_list": self.op_trash_list,
             "trash_restore": self.op_trash_restore,
@@ -2384,10 +2570,8 @@ class Hostd(FilesMixin, StorageMixin, ProfilesMixin, ActivityMixin):
 
     def _envelope(self, raw: bytes, ctx: dict) -> None:
         """Contrôle l'enveloppe {op, args, actor, request_id} ; remplit ctx au fil de la validation."""
-        if len(raw) > self.cfg["max_request_bytes"] and _WRITE_TEXT_OP_RE.search(raw[:4096]):
-            raise HostdError("too_large_use_upload", TOO_LARGE_TEXT_MESSAGE)
         if len(raw) > self.cfg["max_upload_line_bytes"] or (
-                len(raw) > self.cfg["max_request_bytes"] and not _UPLOAD_OP_RE.search(raw[:4096])):
+                len(raw) > self.cfg["max_request_bytes"] and not _LARGE_OP_RE.search(raw[:4096])):
             raise HostdError("request_too_large", "requête trop volumineuse")
         try:
             req = json.loads(raw.decode("utf-8"))
@@ -2412,11 +2596,9 @@ class Hostd(FilesMixin, StorageMixin, ProfilesMixin, ActivityMixin):
             raise HostdError("bad_request", "op invalide")
         ctx["op"] = op
         ctx["args"] = req.get("args", {})
-        # 64 Ko par requête ; seule fs_upload a droit à 12 Mo (morceaux de 8 Mo en base64)
-        if op != "fs_upload" and len(raw) > self.cfg["max_request_bytes"]:
+        # 64 Ko par requête ; l'envoi (morceaux de 8 Mo en base64) et l'éditeur de texte ont droit à 12 Mo
+        if op not in LARGE_OPS and len(raw) > self.cfg["max_request_bytes"]:
             raise HostdError("request_too_large", "requête trop volumineuse")
-        if op in LEGACY_OPS:
-            raise HostdError("disabled", "fonction non disponible dans cette édition")
         if op not in self.ops:
             raise HostdError("unknown_op", f"opération inconnue : {op}")
         feature = OP_FEATURE.get(op)
@@ -2453,14 +2635,21 @@ class Hostd(FilesMixin, StorageMixin, ProfilesMixin, ActivityMixin):
             finally:
                 self.sem.release()
             resp = {"ok": True, "data": data}
+            line = self._encode(resp, ctx)  # dans le filet : une valeur sans forme JSON donne une erreur lisible
         except HostdError as exc:
             resp = {"ok": False, "error": exc.code, "message": mask_secrets(exc.message), **exc.extra}
-        except Exception as exc:  # pragma: no cover - filet de sécurité
+            line = self._encode(resp, ctx)
+        except Exception as exc:
             resp = {"ok": False, "error": "internal_error", "message": "erreur interne"}
+            line = self._encode(resp, ctx)
             print(f"cockpit-hostd: erreur interne {type(exc).__name__}", file=sys.stderr)
+        self._journal(ctx, resp["ok"], None if resp["ok"] else resp.get("error"), t0, peer)
+        return line
+
+    @staticmethod
+    def _encode(resp: dict, ctx: dict) -> bytes:
         if ctx["rid"]:
             resp["request_id"] = ctx["rid"]
-        self._journal(ctx, resp["ok"], None if resp["ok"] else resp.get("error"), t0, peer)
         return (json.dumps(resp, ensure_ascii=False, separators=(",", ":"), allow_nan=False) + "\n").encode()
 
     def handle_raw(self, raw: bytes, peer: dict | None = None) -> bytes:
@@ -2809,6 +2998,8 @@ class Hostd(FilesMixin, StorageMixin, ProfilesMixin, ActivityMixin):
             doc, _ = yaml_load(raw.decode("utf-8"), self.force_mini_yaml)
         except (UnicodeDecodeError, MiniYamlError) as exc:
             raise HostdError("invalid_org", f"organisation.yaml illisible : {exc}", sha256=sha) from None
+        if not json_safe(doc):
+            raise HostdError("invalid_org", "organisation.yaml illisible : " + NOT_JSON_MESSAGE, sha256=sha)
         return {"org": doc, "sha256": sha, "path": path}
 
     _PREV_RE = re.compile(r"organisation\.yaml\.prev-\d{8}T\d{6}Z(?:-\d+)?")
@@ -2875,18 +3066,16 @@ class Hostd(FilesMixin, StorageMixin, ProfilesMixin, ActivityMixin):
 # --------------------------------------------------------------------------------------------
 
 class RequestTooLarge(Exception):
-    def __init__(self, head: bytes = b""):
-        super().__init__("requête trop volumineuse")
-        self.head = head
+    pass
 
 
 def read_request_line(rfile, max_bytes: int, upload_max: int) -> bytes:
-    """Lit la première ligne. Au-delà de max_bytes, seule une requête fs_upload (op placée avant args)
+    """Lit la première ligne. Au-delà de max_bytes, seule une requête de LARGE_OPS (op placée avant args)
     peut aller jusqu'à upload_max."""
     line = rfile.readline(max_bytes + 1)
     if len(line) > max_bytes and not line.endswith(b"\n"):
-        if not _UPLOAD_OP_RE.search(line[:4096]):
-            raise RequestTooLarge(line[:4096])
+        if not _LARGE_OP_RE.search(line[:4096]):
+            raise RequestTooLarge()
         line += rfile.readline(upload_max - len(line) + 1)
         if len(line) > upload_max and not line.endswith(b"\n"):
             raise RequestTooLarge()
@@ -2922,11 +3111,8 @@ def make_server(hostd: Hostd, socket_path: str):
             try:
                 try:
                     raw = read_request_line(rfile, cfg["max_request_bytes"], cfg["max_upload_line_bytes"])
-                except RequestTooLarge as exc:
-                    if _WRITE_TEXT_OP_RE.search(exc.head):
-                        resp = hostd.error_response("too_large_use_upload", TOO_LARGE_TEXT_MESSAGE, peer)
-                    else:
-                        resp = hostd.error_response("request_too_large", "requête trop volumineuse", peer)
+                except RequestTooLarge:
+                    resp = hostd.error_response("request_too_large", "requête trop volumineuse", peer)
                 except (socket.timeout, OSError):
                     return
                 else:

@@ -5,7 +5,7 @@
 #   --ssh-keys-ok       confirme qu'une connexion par clé SSH fonctionne (requis pour couper les mots de passe)
 #   --admin-ip <ip>     adresse d'administration jamais bannie par fail2ban (facultatif)
 #   --restart-traefik   autorise le redémarrage de Traefik (coupure de quelques secondes des sites)
-#   --allow-port <n>    garde ouvert un port TCP d'un service déjà présent (répétable)
+#   --allow-port <n>    garde ouvert le port d'un service déjà présent (répétable) : 8080 (TCP) ou 51820/udp
 #   --close-others      accepte de fermer les autres services qui écoutent sur Internet
 # shellcheck source=../lib/common.sh
 . "$OH_KIT/lib/common.sh"
@@ -20,13 +20,21 @@ while [ $# -gt 0 ]; do
     --ssh-keys-ok) SSH_KEYS_OK=1 ;;
     --admin-ip) ADMIN_IP="${2:?--admin-ip <ip>}"; shift ;;
     --restart-traefik) RESTART_TRAEFIK=1 ;;
-    --allow-port) [[ "${2:-}" =~ ^[0-9]{1,5}$ ]] || fail "--allow-port <numéro>"; ALLOW_PORTS+=("$2"); shift ;;
+    --allow-port)
+      [[ "${2:-}" =~ ^([0-9]{1,5})(/(tcp|udp))?$ ]] && [ "${BASH_REMATCH[1]}" -ge 1 ] && [ "${BASH_REMATCH[1]}" -le 65535 ] \
+        || fail "--allow-port <numéro> (TCP) ou <numéro>/udp, ex. --allow-port 8080 --allow-port 51820/udp"
+      ALLOW_PORTS+=("${BASH_REMATCH[1]}/${BASH_REMATCH[3]:-tcp}"); shift ;;
     --close-others) CLOSE_OTHERS=1 ;;
     *) fail "Option inconnue : $1" ;;
   esac
   shift
 done
 [ -z "$ADMIN_IP" ] || [[ "$ADMIN_IP" =~ ^[0-9a-fA-F:.]+(/[0-9]{1,3})?$ ]] || fail "--admin-ip invalide."
+
+PARTS="traefik ufw fail2ban ssh updates sysctl docker hostinger"
+[ -z "$ONLY" ] || [[ " $PARTS " == *" $ONLY "* ]] || fail "Partie inconnue : $ONLY (parties : ${PARTS// /, })."
+
+kept="${ALLOW_PORTS[*]/%\/tcp/}"   # pour l'affichage : 8080 51820/udp
 
 want() { [ -z "$ONLY" ] || [ "$ONLY" = "$1" ]; }
 would() { if [ "$DRY" -eq 1 ]; then info "[simulation] $*"; return 1; fi; return 0; }
@@ -257,34 +265,38 @@ if want ufw; then
   # Services hors Docker qui écoutent déjà sur Internet : le pare-feu les couperait sans prévenir.
   # Adresses de l'interface de boucle locale (127.x, ::1, mais aussi celles que certains environnements y
   # ajoutent, ex. 10.255.255.254 du DNS de WSL) : jamais joignables depuis Internet, donc ignorées.
+  # UDP compris (WireGuard, DNS, HTTP/3…), sauf ce qu'UFW laisse déjà passer de lui-même : DHCP (68, 546), mDNS (5353).
   lo_addrs=" $(ip -o addr show dev lo 2>/dev/null | awk '{split($4, a, "/"); printf "%s ", a[1]}')"
-  others=()
-  while read -r port proc; do
-    case " ${SSH_PORTS[*]} 80 443 ${ALLOW_PORTS[*]:-} " in *" $port "*) continue ;; esac
-    [ "$proc" = docker-proxy ] && continue   # ports publiés par Docker : traités plus bas
-    others+=("$port ($proc)")
-  done < <(ss -Htlnp 2>/dev/null | awk -v lo="$lo_addrs" '{
+  public_listeners() { # t | u -> « port programme » pour chaque écoute joignable depuis Internet
+    ss "-H${1}lnp" 2>/dev/null | awk -v lo="$lo_addrs" '{
       n = split($4, a, ":"); port = a[n]; addr = substr($4, 1, length($4) - length(port) - 1)
       sub(/%.*$/, "", addr); bare = addr; gsub(/^\[|\]$/, "", bare)
       if (addr ~ /^(127\.|\[::1\]|::1)/ || index(lo, " " bare " ")) next
       proc = "?"; if (match($0, /users:\(\("[^"]+/)) proc = substr($0, RSTART + 9, RLENGTH - 9)
-      print port, proc }' | sort -u -k1,1n)
+      print port, proc }' | sort -u -k1,1n
+  }
+  others=()
+  while read -r port proc; do
+    case " ${SSH_PORTS[*]/%//tcp} 80/tcp 443/tcp 68/udp 546/udp 5353/udp ${ALLOW_PORTS[*]:-} " in *" $port "*) continue ;; esac
+    [ "$proc" = docker-proxy ] && continue   # ports publiés par Docker : traités plus bas
+    others+=("${port%/tcp} ($proc)")
+  done < <(public_listeners t | sed 's# #/tcp #'; public_listeners u | sed 's# #/udp #')
   if [ ${#others[@]} -gt 0 ] && [ "$CLOSE_OTHERS" -ne 1 ]; then
     warn "Services qui écoutent sur Internet et seraient fermés par le pare-feu : ${others[*]}"
-    fail "Relance avec --allow-port <n> pour chacun à garder ouvert, ou --close-others pour les fermer. Rien n'a été modifié."
+    fail "Relance avec --allow-port <n> (ou <n>/udp) pour chacun à garder ouvert, ou --close-others pour les fermer. « ? » : aucun programme visible (ex. WireGuard, dans le noyau). Rien n'a été modifié."
   fi
-  if would "règles : refus entrant par défaut ; SSH ${SSH_PORTS[*]}, 80, 443${ALLOW_PORTS[*]:+, ${ALLOW_PORTS[*]}} autorisés"; then
+  if would "règles : refus entrant par défaut ; SSH ${SSH_PORTS[*]}, 80, 443${kept:+, $kept} autorisés"; then
     for p in "${SSH_PORTS[@]}"; do ufw allow "$p/tcp" comment 'SSH' >/dev/null; done   # toujours AVANT l'activation
     ufw allow 80/tcp comment 'HTTP (redirection HTTPS)' >/dev/null
     ufw allow 443/tcp comment 'HTTPS' >/dev/null
-    for p in "${ALLOW_PORTS[@]}"; do ufw allow "$p/tcp" comment 'Service existant' >/dev/null; done
+    for p in "${ALLOW_PORTS[@]}"; do ufw allow "$p" comment 'Service existant' >/dev/null; done
     ufw default deny incoming >/dev/null
     ufw default allow outgoing >/dev/null
     ufw --force enable >/dev/null
     for p in "${SSH_PORTS[@]}"; do
       ufw status | grep -qE "^$p/tcp .*ALLOW" || { ufw --force disable >/dev/null; fail "Règle SSH $p absente : pare-feu désactivé par sécurité."; }
     done
-    ok "UFW actif : SSH ${SSH_PORTS[*]}, 80, 443${ALLOW_PORTS[*]:+, ${ALLOW_PORTS[*]}}"
+    ok "UFW actif : SSH ${SSH_PORTS[*]}, 80, 443${kept:+, $kept}"
     info "Si ton hébergeur filtre aussi en amont (pare-feu cloud, groupe de sécurité) : SSH, 80 et 443 doivent y être ouverts."
   fi
   # Docker publie ses ports AVANT UFW : un port publié sur 0.0.0.0 reste joignable malgré le pare-feu.
@@ -412,7 +424,7 @@ if want docker; then
     if [ "$priv" = true ]; then warn "$name tourne en mode privileged"; bad=1; fi
     if [ "$sock" = yes ] && [[ "$name" != *traefik* ]]; then warn "$name monte le socket Docker (accès root à l'hôte)"; bad=1; fi
   done < <(docker ps -q | xargs -r docker inspect -f '{{.Name}} {{range .Mounts}}{{if eq .Source "/var/run/docker.sock"}}yes{{end}}{{end}} {{.HostConfig.Privileged}}' | sed 's#^/##' | awk '{print $1, ($2=="yes"?"yes":"no"), ($NF)}')
-  [ "$bad" -eq 0 ] && ok "Aucun conteneur privilégié ; seul Traefik lit le socket Docker (lecture seule)"
+  [ "$bad" -eq 0 ] && ok "Aucun conteneur privilégié ; seul Traefik a accès au socket Docker. Un montage « ro » ne limite pas l'API Docker : garde Traefik à jour"
 fi
 
 # ------------------------------------------------------------------ pare-feu Hostinger
@@ -424,6 +436,7 @@ elif want hostinger && [ "$(plan_get provider)" = hostinger ]; then
   if [ -f /root/.config/ottho-hermes/hostinger.env ]; then
     if would "synchroniser le pare-feu Hostinger (SSH ${SSH_PORTS[*]}, 80, 443)"; then
       python3 "$OH_KIT/steps/hostinger_firewall.py" --ssh-port "$(IFS=,; echo "${SSH_PORTS[*]}")" || warn "Pare-feu Hostinger non synchronisé (voir le message ci-dessus)."
+      [ -z "$kept" ] || warn "Ports gardés ouverts sur le serveur ($kept) : ce pare-feu les bloque en amont tant que tu ne les y autorises pas (hPanel, VPS, Pare-feu)."
     fi
   else
     info "Facultatif : jeton API Hostinger absent (sudo ottho-hermes secret hostinger). Le pare-feu UFW protège déjà le serveur."
@@ -431,5 +444,10 @@ elif want hostinger && [ "$(plan_get provider)" = hostinger ]; then
 fi
 
 step "Sécurité terminée"
-[ "$DRY" -eq 1 ] && info "Simulation : rien n'a été modifié."
-info "Sauvegardes des fichiers modifiés : $OH_BACKUPS/$OH_RUN_ID"
+if [ "$DRY" -eq 1 ]; then
+  info "Simulation : rien n'a été modifié."
+elif [ -d "$OH_BACKUPS/$OH_RUN_ID" ]; then
+  info "Sauvegardes des fichiers modifiés : $OH_BACKUPS/$OH_RUN_ID"
+else
+  info "Aucun fichier existant modifié (aucune sauvegarde nécessaire)."
+fi

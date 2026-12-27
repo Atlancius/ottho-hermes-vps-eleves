@@ -4,10 +4,12 @@ Exécutables sous Windows comme sous Linux (commandes système simulées, propri
 """
 
 import base64
+import errno
 import hashlib
 import io
 import json
 import os
+import stat
 import time
 import unittest
 import urllib.parse
@@ -130,7 +132,8 @@ class TestFsLecture(V2Base):
         self.assertFalse(data["editable"])
         self.assertNotIn("abc123", data["content"])
         self.assertNotIn(TOKEN, data["content"])
-        r = self.err("fs_write_text", {"zone": "business", "path": "config.txt", "content": "x"}, "secret_content")
+        r = self.err("fs_write_text", {"zone": "business", "path": "config.txt", "content": "x",
+                                       "expected_sha256": data["sha256"]}, "secret_content")
         self.assertIn("secrets", r["message"])
 
 
@@ -147,7 +150,35 @@ class TestFsEcriture(V2Base):
                                        "expected_sha256": "0" * 64}, "conflict")
         self.assertEqual(r["current_sha256"], data["sha256"])
         self.ok("fs_write_text", {"zone": "business", "path": "a.md", "content": "y", "expected_sha256": data["sha256"]})
+        self.err("fs_write_text", {"zone": "business", "path": "a.md", "content": "z", "create": True,
+                                   "expected_sha256": "0" * 64}, "invalid_args")
         self.assertEqual([n for n in os.listdir(self.zbiz) if n.startswith(".cockpit")], [])
+
+    def test_fichier_neuf_jamais_ecrase(self):
+        path = os.path.join(self.zbiz, "note.md")
+        self.ok("fs_write_text", {"zone": "business", "path": "note.md", "content": "précieux", "create": True})
+        for extra in ({"create": True}, {}):  # création, ou enregistrement sans empreinte
+            r = self.err("fs_write_text", {"zone": "business", "path": "note.md", "content": "neuf", **extra}, "exists")
+            self.assertEqual(r["message"], "Un fichier porte déjà ce nom.")
+        # apparu entre la vérification et l'écriture : le lien dur refuse encore
+        real = h._Dir.exists
+        with mock.patch.object(h._Dir, "exists", lambda d, name: name != "note.md" and real(d, name)):
+            self.err("fs_write_text", {"zone": "business", "path": "note.md", "content": "neuf", "create": True}, "exists")
+        self.assertEqual([n for n in os.listdir(self.zbiz) if n.startswith(".cockpit")], [])
+        with open(path, encoding="utf-8") as fh:
+            self.assertEqual(fh.read(), "précieux")
+
+    @unittest.skipIf(os.name == "nt", "droits POSIX")
+    def test_droits_conserves(self):
+        for name, mode in (("s.sh", 0o755), ("prive.md", 0o600), ("groupe.md", 0o640)):
+            path = os.path.join(self.zbiz, name)
+            self.write(path, "a\n")
+            os.chmod(path, mode)
+            sha = self.ok("fs_read", {"zone": "business", "path": name})["sha256"]
+            self.ok("fs_write_text", {"zone": "business", "path": name, "content": "b\n", "expected_sha256": sha})
+            self.assertEqual(stat.S_IMODE(os.stat(path).st_mode), mode, name)
+        self.ok("fs_write_text", {"zone": "business", "path": "neuf.md", "content": "b\n", "create": True})
+        self.assertEqual(stat.S_IMODE(os.stat(os.path.join(self.zbiz, "neuf.md")).st_mode), 0o644)
 
     def test_lecture_seule_et_secrets(self):
         r = self.err("fs_write_text", {"zone": "archives", "path": "a.md", "content": "x"}, "read_only")
@@ -220,8 +251,8 @@ class TestFsEcriture(V2Base):
         line = json.dumps({"op": "fs_upload", "args": {"zone": "depot", "path": "gros", "offset": 0,
                                                        "data_b64": big, "final": True}}).encode()
         self.assertTrue(json.loads(self.d.handle_raw(line))["ok"])
-        other = json.dumps({"op": "fs_write_text", "args": {"zone": "depot", "path": "t", "content": big}}).encode()
-        self.assertEqual(json.loads(self.d.handle_raw(other))["error"], "too_large_use_upload")
+        other = json.dumps({"op": "fs_list", "args": {"zone": "depot", "path": big}}).encode()
+        self.assertEqual(json.loads(self.d.handle_raw(other))["error"], "request_too_large")
         # lecteur de ligne du serveur
         self.assertEqual(h.read_request_line(io.BytesIO(line + b"\nreste"), 65536, 12 << 20), line)
         with self.assertRaises(h.RequestTooLarge):
@@ -232,6 +263,73 @@ class TestFsEcriture(V2Base):
             self.assertNotIn(big[:100], fh.read())  # jamais le contenu dans le journal
 
 
+class TestTelechargement(V2Base):
+    def put(self, name, data):
+        with open(os.path.join(self.zbiz, name), "wb") as fh:
+            fh.write(data)
+
+    def fetch(self, name, between=None):
+        args, out = {"zone": "business", "path": name}, b""
+        while True:
+            r = self.ok("fs_download", {**args, "offset": len(out)})
+            out += base64.b64decode(r["data_b64"])
+            if r["final"]:
+                return out, r
+            args["id"] = r["id"]
+            if between:
+                between()
+
+    def test_contenu_exact_et_complet(self):
+        gros = bytes(range(1, 256)) * 30000  # 7,6 Mo : au-delà de la limite de l'aperçu
+        for name, data in (("gros.csv", gros), ("vide.txt", b""), ("accents.csv", "é;è\r\n".encode("cp1252")),
+                           ("image.png", b"\x89PNG\x00" + os.urandom(h.DOWNLOAD_CHUNK)),
+                           ("juste.bin", b"a" * h.DOWNLOAD_CHUNK)):
+            self.put(name, data)
+            got, last = self.fetch(name)
+            self.assertEqual((len(got), hashlib.sha256(got).digest()), (len(data), hashlib.sha256(data).digest()), name)
+            self.assertEqual((last["name"], last["size"]), (name, len(data)))
+
+    def test_secret_refuse_en_clair(self):
+        bord = h.DOWNLOAD_CHUNK - 6
+        for name, data in (("script.sh", b"#!/bin/sh\nMY_TOKEN=valeur\n"),
+                           ("loin.log", b"ligne ordinaire\n" * 200_000 + b"API_KEY=valeur\n"),
+                           ("a-cheval.log", b"x" * (bord - 1) + b"\nMY_TOKEN=valeur\n")):
+            self.put(name, data)
+            r = self.err("fs_download", {"zone": "business", "path": name}, "secret_content")
+            self.assertIn("contient un secret", r["message"])
+            self.assertNotIn("data_b64", r)
+        with mock.patch.object(h, "DOWNLOAD_SCAN_MAX", 2 * h.DOWNLOAD_CHUNK):  # jamais livré sans contrôle complet
+            self.err("fs_download", {"zone": "business", "path": "loin.log"}, "too_large")
+        self.err("fs_download", {"zone": "business", "path": ".env"}, "secret")
+        self.err("fs_download", {"zone": "business", "path": "absent"}, "not_found")
+        self.err("fs_download", {"zone": "business", "path": "artifacts"}, "not_allowed")
+        self.err("fs_download", {"zone": "business", "path": "../perso/x"}, "not_allowed")
+
+    def test_fichier_qui_change(self):
+        data = b"a" * (2 * h.DOWNLOAD_CHUNK + 5)
+        path = os.path.join(self.zbiz, "j.log")
+        self.put("j.log", data)
+
+        def grow():
+            with open(path, "ab") as fh:
+                fh.write(b"suite\n")
+        self.assertEqual(self.fetch("j.log", grow)[0], data)  # journal qui s'allonge : taille figée au départ
+        first = self.ok("fs_download", {"zone": "business", "path": "j.log"})
+        self.put("j2.log", b"b" * first["size"])
+        os.replace(os.path.join(self.zbiz, "j2.log"), path)
+        args = {"zone": "business", "path": "j.log", "offset": h.DOWNLOAD_CHUNK}
+        self.err("fs_download", {**args, "id": first["id"]}, "conflict")
+        self.err("fs_download", {**args, "id": "0" * 32}, "not_found")
+        self.err("fs_download", args, "invalid_args")
+
+    def test_expression_sans_retour_en_arriere(self):
+        """Un fichier piégé par un agent ne bloque pas le démon (expressions quadratiques corrigées)."""
+        t0 = time.process_time()
+        for text in ("KEY" * 60_000, '"' + "key" * 60_000, "a-" * 90_000):
+            h.mask_secrets(text)
+        self.assertLess(time.process_time() - t0, 3)
+
+
 class TestCorbeille(V2Base):
     def make_trash(self, name, orig, content=b"x"):
         with open(os.path.join(self.trash_home, "files", name), "wb") as fh:
@@ -240,20 +338,119 @@ class TestCorbeille(V2Base):
             fh.write(f"[Trash Info]\nPath={urllib.parse.quote(orig)}\nDeletionDate=2026-10-20T10:00:00\n")
 
     def test_fs_trash(self):
-        self.write(os.path.join(self.zbiz, "vieux.txt"), "x")
-
-        def trash(argv):
-            os.replace(argv[1], os.path.join(self.trash_home, "files", os.path.basename(argv[1])))
-            return cp(argv)
-        fake = FakeRun(trash)
+        path = os.path.join(self.zbiz, "vieux é.txt")
+        self.write(path, "x")
+        fake = FakeRun()
         with mock.patch.object(h.subprocess, "run", fake):
-            data = self.ok("fs_trash", {"zone": "business", "path": "vieux.txt"})
-        self.assertNotIn("alignment", data)
-        self.assertEqual(fake.calls[0][0], ["trash", os.path.join(os.path.realpath(self.zbiz), "vieux.txt")])
-        self.write(os.path.join(self.zbiz, "autre.txt"), "x")
-        with mock.patch.object(h.subprocess, "run", FakeRun(lambda argv: (_ for _ in ()).throw(FileNotFoundError()))):
-            self.err("fs_trash", {"zone": "business", "path": "autre.txt"}, "unavailable")
-        self.assertTrue(os.path.exists(os.path.join(self.zbiz, "autre.txt")))  # jamais effacé
+            data = self.ok("fs_trash", {"zone": "business", "path": "vieux é.txt"})
+        self.assertEqual(data["path"], "/vieux é.txt")
+        self.assertEqual(fake.calls, [])  # déplacé par descripteurs, jamais par un chemin confié à une commande
+        self.assertFalse(os.path.exists(path))
+        item = self.ok("trash_list")[0]
+        self.assertEqual((item["name"], item["originalPath"], item["size"]), ("vieux é.txt", os.path.realpath(path), 1))
+        self.assertEqual(item["deletedAt"], "2026-10-20T12:00:00Z")
+        # deuxième élément du même nom : les deux restent récupérables
+        self.write(path, "yy")
+        self.ok("fs_trash", {"zone": "business", "path": "vieux é.txt"})
+        self.assertEqual({i["name"]: i["size"] for i in self.ok("trash_list")}, {"vieux é.txt": 1, "vieux é.txt_2": 2})
+        self.ok("trash_restore", {"name": "vieux é.txt_2"})
+        with open(path, encoding="utf-8") as fh:
+            self.assertEqual(fh.read(), "yy")
+        self.err("fs_trash", {"zone": "business", "path": "absent"}, "not_found")
+
+    def test_fs_trash_impossible(self):
+        """Corbeille indisponible ou sur un autre disque : l'élément reste en place, sans fiche orpheline."""
+        path = os.path.join(self.zbiz, "autre.txt")
+        self.write(path, "x")
+        for num, code in ((errno.EXDEV, "cross_device"), (errno.EACCES, "unavailable")):
+            with mock.patch.object(h._Dir, "rename", side_effect=OSError(num, "refus")):
+                self.err("fs_trash", {"zone": "business", "path": "autre.txt"}, code)
+            self.assertTrue(os.path.exists(path))
+            self.assertEqual(os.listdir(os.path.join(self.trash_home, "info")), [])
+
+    def test_fs_trash_dossier_et_lien(self):
+        os.makedirs(os.path.join(self.zbiz, "dossier", "sous"))
+        self.write(os.path.join(self.zbiz, "dossier", "sous", "f.txt"), "1")
+        self.ok("fs_trash", {"zone": "business", "path": "dossier"})
+        self.assertFalse(os.path.exists(os.path.join(self.zbiz, "dossier")))
+        self.ok("trash_restore", {"name": "dossier"})
+        self.assertTrue(os.path.isfile(os.path.join(self.zbiz, "dossier", "sous", "f.txt")))
+        self.symlink(self.zperso, os.path.join(self.zbiz, "lien"))
+        self.ok("fs_trash", {"zone": "business", "path": "lien"})  # le lien, jamais sa cible
+        self.assertTrue(os.path.isdir(self.zperso))
+
+    def symlink(self, target, link):
+        try:
+            os.symlink(target, link, target_is_directory=True)
+        except (OSError, NotImplementedError):
+            self.skipTest("création de lien symbolique non permise")
+
+    def test_restauration_ne_suit_pas_un_lien(self):
+        """Un agent remplace le dossier d'origine par un lien : root ne doit rien écrire là où il mène."""
+        hors = os.path.join(self.root, "hors-zone", "profile.d")
+        os.makedirs(hors)
+        self.make_trash("x.sh", os.path.join(self.zbiz, "projet", "x.sh"), b"echo\n")
+        self.symlink(hors, os.path.join(self.zbiz, "projet"))
+        self.err("trash_restore", {"name": "x.sh"}, "not_allowed")
+        self.assertEqual(os.listdir(hors), [])
+        self.assertEqual(os.listdir(os.path.join(self.trash_home, "files")), ["x.sh"])
+
+    @unittest.skipUnless(h.HAS_DIRFD, "openat indisponible")
+    def test_restauration_course_apres_verification(self):
+        """Le lien apparaît après la vérification du chemin : l'ouverture composant par composant le refuse."""
+        hors = os.path.join(self.root, "hors-zone")
+        os.makedirs(hors)
+        projet = os.path.join(self.zbiz, "projet")
+        os.makedirs(projet)
+        self.make_trash("x.sh", os.path.join(projet, "x.sh"), b"echo\n")
+        real = h.FilesMixin._real_parts
+
+        def swap(obj, z, parts):
+            out = real(obj, z, parts)
+            if parts == ["projet"] and not os.path.islink(projet):
+                os.rename(projet, projet + ".vrai")
+                os.symlink(hors, projet)
+            return out
+        with mock.patch.object(h.FilesMixin, "_real_parts", swap):
+            self.err("trash_restore", {"name": "x.sh"}, "not_allowed")
+        self.assertEqual(os.listdir(hors), [])
+
+    @unittest.skipUnless(h.HAS_DIRFD, "openat indisponible")
+    def test_corbeille_course_apres_verification(self):
+        """Le dossier parent devient un lien après son ouverture : c'est l'élément vérifié qui part, pas la cible."""
+        hors = os.path.join(self.root, "hors-zone")
+        os.makedirs(hors)
+        self.write(os.path.join(hors, "important.conf"), "hôte")
+        projet = os.path.join(self.zbiz, "projet")
+        self.write(os.path.join(projet, "important.conf"), "agent")
+        real = h.FilesMixin._to_trash
+
+        def swap(obj, d, name):
+            os.rename(projet, projet + ".vrai")
+            os.symlink(hors, projet)
+            return real(obj, d, name)
+        with mock.patch.object(h.FilesMixin, "_to_trash", swap):
+            self.ok("fs_trash", {"zone": "business", "path": "projet/important.conf"})
+        self.assertEqual(os.listdir(hors), ["important.conf"])
+        with open(os.path.join(self.trash_home, "files", "important.conf"), encoding="utf-8") as fh:
+            self.assertEqual(fh.read(), "agent")
+
+    def test_restauration_seulement_en_zone_inscriptible(self):
+        for name, orig in (("syslog.1", os.path.join(self.varlog, "syslog.1")),
+                           ("lu.txt", os.path.join(self.zro, "lu.txt")),
+                           ("zone", self.zdepot),
+                           ("saut.txt", os.path.join(self.zbiz, "..", "saut.txt"))):
+            self.make_trash(name, orig)
+            r = self.err("trash_restore", {"name": name}, "not_allowed")
+            self.assertTrue(r["message"])
+            self.assertFalse(os.path.isfile(orig))
+        self.make_trash("perdu.txt", os.path.join(self.zbiz, "parti", "perdu.txt"))
+        r = self.err("trash_restore", {"name": "perdu.txt"}, "not_found")
+        self.assertIn("n'existe plus", r["message"])
+        # zone imbriquée : la plus précise l'emporte
+        self.make_trash("a.png", os.path.join(self.zassets, "a.png"))
+        self.ok("trash_restore", {"name": "a.png"})
+        self.assertTrue(os.path.isfile(os.path.join(self.zassets, "a.png")))
 
     def test_liste_restauration_vidage(self):
         orig = os.path.join(self.zbiz, "doc é.txt")

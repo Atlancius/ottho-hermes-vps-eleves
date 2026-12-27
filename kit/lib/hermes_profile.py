@@ -3,8 +3,9 @@
 
 Réglages fusionnés (le reste du fichier est conservé) :
 - modèle (provider, default) ;
-- garde-fous : approvals smart, cron/single_query/unattended en deny, liste deny commune, politique
-  smart propre au rôle, masquage des secrets ;
+- garde-fous : approvals smart, cron/single_query/unattended en deny, liste deny commune (les motifs
+  ajoutés à la main restent, ceux abandonnés par le kit sont retirés), politique smart propre au rôle,
+  masquage des secrets ;
 - hook pre_tool_call de périmètre (fail_closed) et sa liste d'autorisation ;
 - multiplexage des profils dans une seule gateway (configuration racine de la cellule).
 Écriture atomique, sauvegarde config.yaml.bak-ottho avant la première modification.
@@ -56,7 +57,7 @@ ap["single_query_mode"] = "deny"
 ap["unattended_mode"] = "deny"
 if spec.get("smart_policy"):
     ap["smart_policy"] = spec["smart_policy"]
-deny = [d for d in (ap.get("deny") or []) if isinstance(d, str)]
+deny = [d for d in (ap.get("deny") or []) if isinstance(d, str) and d not in spec.get("deny_retired", [])]
 for d in spec.get("deny", []):
     if d not in deny:
         deny.append(d)

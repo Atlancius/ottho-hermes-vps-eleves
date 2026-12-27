@@ -10,7 +10,7 @@ OH_ROOT="${OH_ROOT:-/opt/ottho-hermes}"
 OH_KIT="${OH_KIT:-$OH_ROOT/kit}"
 OH_PLAN="${OH_PLAN:-$OH_ROOT/plan.json}"
 OH_BACKUPS="$OH_ROOT/backups"
-OH_LOG_DIR="/var/log/ottho-hermes"
+OH_LOG_DIR="${OH_LOG_DIR:-/var/log/ottho-hermes}"
 OH_RUN_ID="$(date -u +%Y%m%dT%H%M%SZ)"
 OH_DOCKER_ROOT="${OH_DOCKER_ROOT:-/docker}"
 OH_CELLS_DIR="$OH_DOCKER_ROOT/cells"
@@ -60,13 +60,18 @@ backup_path() {
   _oh_log BACKUP "$src -> $dest"
 }
 
-# Écriture atomique d'un fichier (contenu sur stdin), avec sauvegarde s'il change.
+# Écriture atomique d'un fichier (contenu sur stdin), avec sauvegarde s'il change. Un contenu vide est refusé :
+# dans « rendu | write_file », un rendu en échec viderait sinon le fichier en place.
 # usage : write_file <chemin> <mode> [owner:group] < contenu
 write_file() {
   local path="$1" mode="$2" owner="${3:-}"
   local tmp
   tmp="$(mktemp "$(dirname "$path")/.oh-tmp.XXXXXX")"
   cat >"$tmp"
+  if ! grep -q '[^[:space:]]' "$tmp"; then
+    rm -f "$tmp"
+    fail "Contenu vide pour $path : fichier laissé tel quel."
+  fi
   if [ -f "$path" ] && cmp -s "$tmp" "$path"; then
     rm -f "$tmp"
     return 0

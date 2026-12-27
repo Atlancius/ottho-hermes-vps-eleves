@@ -26,7 +26,7 @@ function fakeSha(t: string): string {
 // Système de fichiers en mémoire : une zone par cellule (/docker/cells/<id>/data)
 // ---------------------------------------------------------------------------
 
-type MNode = { dir: boolean; content: string; encoding: "utf8" | "base64"; mime: string; mtime: number; size: number };
+type MNode = { dir: boolean; content: string; encoding: "utf8" | "base64"; mime: string; mtime: number; size: number; secret?: boolean };
 type Zone = { id: string; label: string; path: string; write: boolean; available: boolean };
 const PNG_1PX = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
 const FS = new Map<string, Map<string, MNode>>();
@@ -76,6 +76,8 @@ export function initL6(cells: Array<{ id: string; label: string }>): void {
   writeText(work, "/profiles/redaction/memories/charte.md", "# Charte éditoriale\n\n- Phrases courtes.\n- Une idée par paragraphe.\n- Toujours une relecture avant envoi.\n");
   writeText(work, "/exports/rapport-octobre.csv", "jour;taches;terminees\n2026-10-19;14;12\n2026-10-20;11;11\n");
   zoneFs(work).set("/exports/visuel.png", { dir: false, content: PNG_1PX, encoding: "base64", mime: "image/png", mtime: now() - 2 * 3_600_000, size: 70 });
+  writeText(work, "/exports/connexion.txt", "Service de démonstration\nMOT_DE_PASSE=***\n");
+  zoneFs(work).get("/exports/connexion.txt")!.secret = true;
   if (cells.some((c) => c.id === "perso")) writeText("perso", "/profiles/carnet/memories/notes.md", "# Carnet\n\n- Idée : afficher le coût du jour sur l'accueil.\n- Relire le chapitre 3 du guide.\n", now() - 40 * MIN);
 }
 
@@ -90,7 +92,7 @@ function zoneInfo(z: string) {
 // ---------------------------------------------------------------------------
 
 const souls = new Map<string, string>();
-const soulOf = (id: string) => souls.get(id) ?? `# SOUL — ${id}\n\nTu es un agent de ce système Hermes.\n- Tu réponds en français.\n- Tu n'envoies rien à l'extérieur sans validation.\n`;
+const soulOf = (id: string) => souls.get(id) ?? `# SOUL : ${id}\n\nTu es un agent de ce système Hermes.\n- Tu réponds en français.\n- Tu n'envoies rien à l'extérieur sans validation.\n`;
 let storagePolls = 0;
 
 // ---------------------------------------------------------------------------
@@ -134,16 +136,23 @@ export function routeL6(method: Method, url: URL, body: unknown, needTotp: () =>
     if (!zoneInfo(q("zone"))) return err(400, "invalid_args", "Zone inconnue.");
     const n = zoneFs(q("zone")).get(norm(q("path")));
     if (!n || n.dir) return err(400, "not_found", "Fichier introuvable.");
-    return ok({ name: base(q("path")), path: norm(q("path")), mime: n.mime, encoding: n.encoding, content: n.content, size: n.size, sha256: fakeSha(n.content), truncated: false });
+    return ok({ name: base(q("path")), path: norm(q("path")), mime: n.mime, encoding: n.encoding, content: n.content, size: n.size, sha256: fakeSha(n.content), truncated: false, masked: n.secret === true });
   }
   const writable = (z: string) => zoneInfo(z)?.write === true;
   const ro = () => err(403, "not_allowed", "Zone en lecture seule ou inconnue.");
+  if (p === "/api/files/download/prepare") {
+    const n = zoneInfo(q("zone")) && zoneFs(q("zone")).get(norm(q("path")));
+    if (!n || n.dir) return err(403, "not_found", "Fichier introuvable.");
+    if (n.secret) return err(403, "secret_content", "Fichier contenant des secrets : téléchargement refusé depuis le cockpit. Récupère-le en SSH.");
+    return ok({ id: fakeSha(n.content).slice(0, 32), name: base(q("path")), size: n.size });
+  }
   if (p === "/api/files/text" && method === "PUT") {
     const z = String(b.zone);
     if (!writable(z)) return ro();
     const path = norm(String(b.path));
     const cur = zoneFs(z).get(path);
-    if (cur && b.expectedSha256 && fakeSha(cur.content) !== b.expectedSha256) return err(409, "conflict", "Le fichier a changé depuis sa lecture.");
+    if (cur && !b.expectedSha256) return err(409, "exists", "Un élément porte déjà ce nom : choisis-en un autre, ou ouvre-le pour le modifier.");
+    if (cur && fakeSha(cur.content) !== b.expectedSha256) return err(409, "conflict", "Le fichier a changé depuis sa lecture.");
     writeText(z, path, String(b.content ?? ""));
     audit("fs_write_text", `${z}:${path}`);
     return ok({ ok: true, sha256: fakeSha(String(b.content ?? "")) });

@@ -2,7 +2,8 @@
 # Socle du serveur : Docker à jour, réglages sûrs du démon, réseaux internes, dossiers partagés, swap.
 # Options :
 #   --install-docker   installe Docker depuis le dépôt officiel s'il est absent ou trop ancien
-#   --restart-docker   redémarre Docker pour appliquer daemon.json (coupe brièvement les conteneurs)
+#   --restart-docker   accepte une coupure des conteneurs en marche : redémarrage de Docker pour appliquer
+#                      daemon.json (quelques secondes), ou remplacement d'un Docker trop ancien (quelques minutes)
 #   --swap <Go>        crée un fichier d'échange si le serveur n'en a pas
 # shellcheck source=../lib/common.sh
 . "$OH_KIT/lib/common.sh"
@@ -65,6 +66,13 @@ else
 fi
 if [ "$docker_ok" -eq 0 ]; then
   [ "$INSTALL_DOCKER" -eq 1 ] || fail "Relance avec --install-docker pour installer Docker depuis le dépôt officiel."
+  # Remplacer Docker arrête tous les conteneurs, y compris ceux que le kit n'a pas créés.
+  running="$(docker ps --format '{{.Names}}' 2>/dev/null | tr '\n' ' ' || true)"
+  if [ -n "$running" ]; then
+    warn "Conteneurs en marche, arrêtés pendant le remplacement de Docker : $running"
+    [ "$RESTART_DOCKER" -eq 1 ] \
+      || fail "Rien n'a été modifié. Relance avec --install-docker --restart-docker pour accepter cette coupure de quelques minutes (images, volumes et données restent)."
+  fi
   info "Installation depuis le dépôt officiel Docker ($ID)…"
   apt-get update -qq
   apt-get install -y -qq ca-certificates curl gnupg >/dev/null
@@ -82,6 +90,9 @@ if [ "$docker_ok" -eq 0 ]; then
   apt-get install -y -qq docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin >/dev/null
   systemctl enable --now docker >/dev/null
   ok "Docker $(docker version --format '{{.Server.Version}}') installé"
+  for c in $running; do
+    [ "$(docker inspect -f '{{.State.Running}}' "$c" 2>/dev/null)" = true ] || warn "$c ne s'est pas relancé seul : sudo docker start $c"
+  done
 fi
 
 step "Réglages du démon Docker"

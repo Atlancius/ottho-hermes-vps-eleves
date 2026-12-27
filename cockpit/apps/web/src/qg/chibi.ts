@@ -41,15 +41,13 @@ import {
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
-import { ROBOT_MODEL_IDS, type RobotModel } from "../appearance";
+import { type RobotModel } from "../appearance";
 import type { ResourceCache } from "./resources";
 import { indicatorTexture, radialTexture, ringTexture } from "./textures";
 
 export type ChibiKind = RobotModel;
 export type ClipName = "idle" | "look" | "walk" | "talk" | "work" | "sleep" | "wave";
 export type ChibiTone = "normal" | "dim" | "unknown" | "error";
-
-export const CHIBI_KINDS: ChibiKind[] = [...ROBOT_MODEL_IDS];
 
 export type RobotSpec = {
   /** Hauteur affichée (sans les ailettes), en mètres de scène. */

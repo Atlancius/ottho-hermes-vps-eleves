@@ -45,13 +45,18 @@ bash "<racine du plugin>/scripts/vps.sh" link
 
 `LINK_OK` attendu ; ensuite toutes les commandes passent par `bash .ottho-hermes/vps …`. Sous Windows, si `bash` est introuvable ou ouvre WSL, prends le bash de Git : `& "$env:ProgramFiles\Git\bin\bash.exe" …` (installer Git for Windows si besoin).
 
-**Codex et ChatGPT** : le parcours lance `ssh`, `sudo` et `docker`, ce que le bac à sable par défaut de Codex bloque (réseau coupé, `sudo` refusé). Si une commande échoue pour cette raison, explique-le et fais relancer Codex en accès complet pour ce dossier : application → permissions « Accès complet » ; terminal → `codex --sandbox danger-full-access --ask-for-approval on-request`. Chaque commande qui modifie le serveur reste annoncée et validée avant d'être lancée.
+**Codex et ChatGPT** : le bac à sable par défaut de Codex coupe le réseau et refuse `sudo`. Demande le droit le plus étroit qui suffit, et explique-le :
+- **sur l'ordinateur de la personne** (VPS joint en SSH), seul le réseau manque : `codex --sandbox workspace-write -c sandbox_workspace_write.network_access=true --ask-for-approval on-request` (application : réseau autorisé pour ce dossier). Si `ssh` reste bloqué alors qu'il marche dans son terminal, demande à lancer cette commande-là hors du bac à sable. Ne lui fais pas donner l'accès complet à son ordinateur ;
+- **directement sur le VPS**, `sudo` et `docker` exigent l'accès complet : `codex --sandbox danger-full-access --ask-for-approval on-request` (application : « Accès complet »).
+
+Chaque commande qui modifie le serveur reste annoncée et validée avant d'être lancée.
 
 **État** : lis `.ottho-hermes/state.json` dans le dossier courant (format : [etat.md](../../references/etat.md)).
 
 - **Absent** : annonce le parcours en 6 lignes maximum (les 8 phases, durée totale 1 h à 2 h, ce qu'il faut avoir sous la main : accès SSH au VPS Ubuntu 22.04+ ou Debian 12+ de n'importe quel hébergeur, Telegram sur le téléphone, une clé ou un abonnement de fournisseur de modèle ; un nom de domaine seulement pour le cockpit et Paperclip). Puis crée `.ottho-hermes/state.json` (`version: 1`, `created_at`, phase 1, `done: []`, `target`, `analysis` et `choices` vides : la cible est demandée en phase 1, ne recopie jamais les valeurs d'exemple de etat.md) et ajoute `.ottho-hermes/` au `.gitignore` si le dossier est un dépôt Git.
 - **Présent** : affiche la phase courante et la dernière phase terminée, puis demande : reprendre, refaire une phase précise, ou recommencer (recommencer ne supprime rien sur le serveur : le kit est rejouable).
-- **État écrit par la version 2.0.0 du plugin** (sept phases, sans Paperclip : `done` sans `paperclip` alors que `verification` ou `cockpit` y figurent) : garde `done` tel quel et recalcule `phase` = première phase du tableau absente de `done` (donc la phase 6, Paperclip, qui sera proposée). Si `analyse` est faite, propose `vps.sh upload` (kit 2.1.2 sur le serveur, après accord).
+- **État écrit par la version 2.0.0 du plugin** (sept phases, sans Paperclip : `done` sans `paperclip` alors que `verification` ou `cockpit` y figurent) : garde `done` tel quel et recalcule `phase` = première phase du tableau absente de `done` (donc la phase 6, Paperclip, qui sera proposée). Si `analyse` est faite, propose `vps.sh upload` (kit à jour sur le serveur, après accord).
+- **Kit du serveur plus ancien que le plugin** (`vps.sh run version` différent de `kit/VERSION` à la racine du plugin) : propose `vps.sh upload` puis `vps.sh run deploy` (nouveau hook et garde-fous, cellules relancées une par une), et termine par `vps.sh run verify`.
 - **Paperclip refusé** (`choices.paperclip = false`) et parcours repris : redemande-le à chaque reprise, en une seule question, la réponse « non » en premier : « Toujours sans Paperclip ? ». Non (elle le veut) : applique le skill `ottho-hermes-vps:paperclip` ; oui : continue sans rien installer. Ne le redemande pas plus d'une fois par session.
 - Argument `phase N` : saute à la phase N si les phases dont elle dépend sont faites (4 dépend de 1-3 ; 5 à 8 dépendent de 4).
 

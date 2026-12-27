@@ -1,14 +1,16 @@
 import { Hono } from "hono";
 import { existsSync, statSync } from "node:fs";
-import { join, normalize, resolve } from "node:path";
+import { join, normalize, resolve, sep } from "node:path";
 import { z } from "zod";
 import { env, secureCookies, type CellId } from "./config";
 import { agentMessages, loadOrg, orgWithLive, overview, sessionsOf } from "./aggregate";
-import { clientIp, ensureEnrollToken, readSession, registerAuthRoutes, requireCsrfHeader, requireFreshTotp, requireSession, type SessionInfo } from "./auth";
+import { clientIp, readSession, registerAuthRoutes, requireCsrfHeader, requireFreshTotp, requireSession, type SessionInfo } from "./auth";
 import { allCellMeta, cellIds, knownCell } from "./cells";
-import { audit, db } from "./db";
+import { sweepChannels } from "./channels";
+import { audit, db, purge } from "./db";
 import { capabilities, enabled, featureOfPath, refreshFeatures } from "./features";
 import { hostd, hostdCached, invalidate } from "./hostd";
+import { clientAddress, fromOwnPage } from "./net";
 import { notify } from "./notify";
 import { orgCheckDue, orgCheckTimeZone } from "./orgcheck";
 import { CELL_PREFIX, EMBED_CSS, proxyHttp, tryUpgrade, wsHandlers, type WsData } from "./proxy";
@@ -16,7 +18,7 @@ import { CHAT_WS, chatWsHandlers, newChatState, type ChatWsData } from "./chat";
 import { registerL6Routes } from "./routes-l6";
 import { registerL7Routes } from "./routes-l7";
 import { registerAppearanceRoutes } from "./appearance";
-import { isSafeNext, issueTicket, nativeEnabled, nativeFrameHeaders, nativeHost, readNativeSession, redeemTicket } from "./native";
+import { isSafeNext, issueTicket, nativeEnabled, nativeFrameHeaders, nativeHost, nativeOrigin, publicOrigin, readNativeSession, redeemTicket } from "./native";
 
 const app = new Hono();
 const actorOf = (c: { get: (k: never) => unknown }) => ((c.get("session" as never) as SessionInfo | undefined)?.username ?? "anonymous");
@@ -180,9 +182,11 @@ app.all("/api/*", (c) => c.json({ error: "not_implemented", message: "Pas encore
 // ---------- Client statique (SPA) ----------
 const staticRoot = resolve(env.COCKPIT_STATIC_DIR);
 app.get("*", async (c) => {
-  const p = normalize(decodeURIComponent(c.req.path)).replace(/^([/\\])+/, "");
+  let path: string;
+  try { path = decodeURIComponent(c.req.path); } catch { return c.text("Adresse invalide.", 400); }
+  const p = normalize(path).replace(/^([/\\])+/, "");
   const file = resolve(join(staticRoot, p));
-  if (file.startsWith(staticRoot) && existsSync(file) && statSync(file).isFile()) {
+  if (file.startsWith(staticRoot + sep) && existsSync(file) && statSync(file).isFile()) {
     const res = new Response(Bun.file(file));
     if (p.startsWith("assets/")) res.headers.set("Cache-Control", "public, max-age=31536000, immutable");
     return res;
@@ -194,7 +198,10 @@ app.get("*", async (c) => {
 // ---------- Serveur ----------
 await refreshFeatures();
 setInterval(() => void refreshFeatures(), 5 * 60_000);
-ensureEnrollToken();
+purge();
+setInterval(() => purge(), 24 * 3600_000);
+setInterval(sweepChannels, 15_000);
+if (secureCookies && !env.COCKPIT_TRUSTED_PROXIES.trim()) console.warn("COCKPIT_TRUSTED_PROXIES vide : toutes les connexions porteront l'adresse de Traefik.");
 type AnyWs = (WsData & { kind?: "proxy" }) | ChatWsData;
 const handlersOf = (d: AnyWs) => (d.kind === "chat" ? chatWsHandlers : wsHandlers);
 const server = Bun.serve<AnyWs>({
@@ -204,21 +211,23 @@ const server = Bun.serve<AnyWs>({
   async fetch(req, srv) {
     const url = new URL(req.url);
     const m = CELL_PREFIX.exec(url.pathname);
-    if (CHAT_WS.test(url.pathname) && req.headers.get("upgrade")?.toLowerCase() === "websocket") {
+    const ip = clientAddress(req.headers, srv.requestIP(req)?.address);
+    const isWs = req.headers.get("upgrade")?.toLowerCase() === "websocket";
+    if (CHAT_WS.test(url.pathname) && isWs) {
       // Chat avec un agent Hermes : session cockpit exigée, et origine du cockpit seulement (le cookie seul ne
       // suffit pas, sinon un autre site pourrait ouvrir ce canal au nom du propriétaire).
       const s = readSession({ req: { raw: req, header: (n: string) => req.headers.get(n) ?? undefined } } as never);
       if (!s) return new Response("Connexion requise", { status: 401 });
-      if (req.headers.get("origin") !== new URL(env.COCKPIT_PUBLIC_ORIGIN).origin) return new Response("Origine refusée", { status: 403 });
+      if (req.headers.get("origin") !== publicOrigin) return new Response("Origine refusée", { status: 403 });
       const a = await findAgent(url.searchParams.get("agent") ?? "");
       if (!a || a.kind !== "hermes" || !a.chat || !a.cell || !a.profile || !knownCell(a.cell)) return new Response("Agent sans conversation", { status: 404 });
-      const ip = req.headers.get("x-forwarded-for")?.split(",").pop()?.trim() ?? "";
-      const data: ChatWsData = { kind: "chat", agentId: a.id, cellId: a.cell, profile: a.profile, actor: s.username, ip, queue: [], st: newChatState(a.profile) };
+      const data: ChatWsData = { kind: "chat", agentId: a.id, cellId: a.cell, profile: a.profile, actor: s.username, session: s.idHash, ip, queue: [], st: newChatState(a.profile) };
       return srv.upgrade(req, { data }) ? undefined : new Response("Upgrade impossible", { status: 400 });
     }
     const host = (req.headers.get("host") ?? "").toLowerCase();
     const onNative = nativeEnabled() && host === nativeHost;
-    const ipOf = () => (env.COCKPIT_TRUST_PROXY === "1" ? (req.headers.get("x-forwarded-for")?.split(",").pop()?.trim() ?? "") : (srv.requestIP(req)?.address ?? ""));
+    // Écran natif : une écriture ou un WebSocket doit partir de l'écran lui-même, pas d'un autre site du domaine.
+    const foreign = (origin: string) => (isWs || !["GET", "HEAD", "OPTIONS"].includes(req.method)) && !fromOwnPage(req, origin);
     if (onNative) {
       // Hôte natif : seuls l'échange de ticket et /c/<cellule>/… existent ici.
       if (url.pathname === "/_native/auth") return redeemTicket(req);
@@ -228,33 +237,34 @@ const server = Bun.serve<AnyWs>({
       // la première cellule qui les a (GET seulement, session native exigée).
       if (!m && ns && req.method === "GET" && /^\/(assets|fonts|locales|static|icons|images)\/[\w.@/-]{1,200}$|^\/(favicon[\w.-]*|site\.webmanifest|manifest[\w.-]*\.json)$/.test(url.pathname)) {
         for (const cid of cellIds()) {
-          const r = await proxyHttp(req, cid, url.pathname, ns.username, ipOf());
+          const r = await proxyHttp(req, cid, url.pathname, ns.username, ip);
           if (r.status === 200) { nativeFrameHeaders(r.headers); r.headers.set("cache-control", "public, max-age=86400"); return r; }
         }
         return new Response("Introuvable", { status: 404 });
       }
       if (!m) return new Response("Introuvable", { status: 404 });
       if (!ns) return new Response("Session native absente : rouvre l'écran depuis le cockpit.", { status: 401 });
+      if (foreign(nativeOrigin)) return new Response("Origine refusée", { status: 403 });
       const cellId = m[1] as CellId, rest = m[2] ?? "/";
-      if (req.headers.get("upgrade")?.toLowerCase() === "websocket") return tryUpgrade(req, srv as never, cellId, rest, ns.username, ipOf());
-      const r = await proxyHttp(req, cellId, rest, ns.username, ipOf(), url.searchParams.get("embed") === "cockpit" ? { injectHtml: EMBED_CSS } : {});
+      if (isWs) return tryUpgrade(req, srv as never, cellId, rest, ns.username, ns.session, ip);
+      const r = await proxyHttp(req, cellId, rest, ns.username, ip, url.searchParams.get("embed") === "cockpit" ? { injectHtml: EMBED_CSS } : {});
       nativeFrameHeaders(r.headers);
       return r;
     }
     if (m) {
       // Écrans natifs servis sur l'origine principale seulement en mode développement (pas d'hôte natif configuré).
       if (nativeEnabled()) return new Response("Les écrans natifs sont servis sur leur propre origine.", { status: 404 });
-      const ip = ipOf();
       const s = readSession({ req: { raw: req, header: (n: string) => req.headers.get(n) ?? undefined } } as never);
       if (!s) {
         const accept = req.headers.get("accept") ?? "";
         return accept.includes("text/html") ? Response.redirect(`/login?next=${encodeURIComponent(url.pathname + url.search)}`, 302) : new Response("Connexion requise", { status: 401 });
       }
+      if (foreign(publicOrigin)) return new Response("Origine refusée", { status: 403 });
       const cellId = m[1] as CellId, rest = m[2] ?? "/";
-      if (req.headers.get("upgrade")?.toLowerCase() === "websocket") return tryUpgrade(req, srv as never, cellId, rest, s.username, ip);
+      if (isWs) return tryUpgrade(req, srv as never, cellId, rest, s.username, s.idHash, ip);
       return proxyHttp(req, cellId, rest, s.username, ip);
     }
-    return app.fetch(req, { ip: srv.requestIP(req)?.address ?? "" });
+    return app.fetch(req, { ip });
   },
   websocket: {
     // Ping WebSocket natif de Bun : garde le canal ouvert derrière Traefik pendant les longs tours de l'agent.

@@ -76,7 +76,8 @@ Avec un domaine à toi (n'importe quel registraire) : `base_domain`, `acme_email
 | `base_domain` | tout hébergeur : un domaine à toi, avec un enregistrement DNS A par sous-domaine vers l'IP du serveur (et un AAAA correct ou absent si le serveur a une IPv6). Hostinger : `srvNNNNNN.hstgr.cloud` (les sous-domaines y pointent déjà). Facultatif avec `traefik.mode: "none"` |
 | `hermes.tag` | une version (`v1.0.8` par défaut, image `nousresearch/hermes-agent`) ; `latest` seulement pour l'image Hostinger, figée par empreinte au déploiement |
 | `cells` | 1 à 8 ; `id` en minuscules (`a-z0-9-`) ; `subnet` privé, sans chevauchement ; `mem_limit_mb` 512 à 16384 |
-| `agents.profile` | minuscules et chiffres seulement (contrainte Hermes), unique par cellule, jamais `default` |
+| `agents.profile` | minuscules et chiffres seulement (contrainte Hermes), unique sur tout le serveur (même entre deux cellules), jamais `default` |
+| `agents.status` | facultatif : `active` (défaut) ou `sleeping` (agent en sommeil, simple indication dans l'organigramme) |
 | `role` | `maitre` (exactement un), `cadre` (rend compte au maître), `equipe` (rend compte à un cadre, **même cellule** que lui), `perso` (hors hiérarchie) |
 | `model` | `provider` = identifiant Hermes du fournisseur (`openrouter`, `anthropic`, `openai`, `openai-codex`, `deepseek`, `hostinger-router` avec l'image Hostinger…) ; `model` = identifiant **vérifié** chez ce fournisseur, jamais inventé |
 | `traefik.mode` | `install` (le kit installe Traefik, exige `acme_email`), `reuse` (un Traefik tourne déjà, ex. catalogue Hostinger) ou `none` (aucune entrée web : ni cockpit ni Paperclip, pas de domaine) |
@@ -85,6 +86,8 @@ Avec un domaine à toi (n'importe quel registraire) : `base_domain`, `acme_email
 ## Ce que le kit en déduit
 
 - Une cellule = un conteneur `hermes-<id>` (uid dédié, volume `/docker/cells/<id>/data`, limite mémoire, réseau propre), une seule gateway qui sert tous ses bots.
+- L'uid et l'adresse interne d'une cellule sont attribués à son premier déploiement et gardés dans `/opt/ottho-hermes/state/cells.json` : l'ordre du plan ne compte pas. Une nouvelle cellule prend le premier numéro libre, jamais celui d'une cellule dont le dossier existe encore, même mise à l'écart.
+- Retirer un agent ou une cellule du plan ne l'arrête pas : `deploy` et `verify` le signalent, `ottho-hermes retire` l'archive et le met à l'écart (skill `changement`).
 - Équipes = un cadre et ses équipiers ; le hook de périmètre empêche un agent de modifier un profil hors de sa branche.
 - Un cadre dans une autre cellule que le maître : chaque cellule concernée ouvre un serveur API (port 8642, réseau interne `agent-bus`) ; chaque profil joignable y a sa propre clé, et le maître lui écrit avec `hermes peer dm <profil>`. D'où la règle : un nom de profil est unique sur tout le serveur.
 - Dans une même cellule : le Kanban de la cellule sert de bus entre maître, cadres et équipiers.

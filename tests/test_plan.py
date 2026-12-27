@@ -52,6 +52,21 @@ class Validation(unittest.TestCase):
         p["agents"][1]["profile"] = "default"
         self.assertInvalid(p, "profil")
 
+    def test_saut_de_ligne_final_refuse(self):
+        p = load("plan-une-cellule.json")
+        p["timezone"] = "Europe/Paris\n"
+        self.assertInvalid(p, "timezone")
+        p = load("plan-une-cellule.json")
+        p["agents"][1]["profile"] += "\n"
+        self.assertInvalid(p, "profil")
+
+    def test_statut_inconnu_refuse(self):
+        p = load("plan-une-cellule.json")
+        p["agents"][1]["status"] = "sleeping"
+        self.assertEqual(planlib.validate(p), [])
+        p["agents"][1]["status"] = "actif, bot: true"
+        self.assertInvalid(p, "status")
+
     def test_latest_refuse_hors_hostinger(self):
         p = load("plan-une-cellule.json")
         p["hermes"]["tag"] = "latest"

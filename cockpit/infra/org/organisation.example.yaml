@@ -23,6 +23,6 @@ agents:
 
   - {id: admin-default, kind: hermes, cell: admin, profile: default, role: systeme, name: "ADMIN (racine)", status: active, reports_to: null, bot: false, chat: false}
 
-# Équipes : le chef (lead) ne modifie que les profils de son équipe (hook team_perimeter.py, facultatif).
+# Équipes : le chef (lead) ne modifie que les profils de son équipe (hook team_perimeter.py, posé par le kit).
 teams:
   - {id: equipe-redaction, lead: redaction, members: [redacteur, relecteur]}

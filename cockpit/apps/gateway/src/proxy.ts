@@ -1,5 +1,6 @@
 import type { Server, ServerWebSocket } from "bun";
 import { cell, knownCell, cellBearer } from "./cells";
+import { sessionAlive, touchSession, trackChannel } from "./channels";
 import { audit } from "./db";
 
 // Proxy inverse /c/<cellule>/… vers le dashboard Hermes natif de la cellule.
@@ -22,14 +23,18 @@ const DENY: Array<{ re: RegExp; methods?: string[]; why: string }> = [
 export const SECRET_PATH = /(^|\/)(\.env(\.[\w.-]*)?|auth\.json|auth\.lock|[^/]*\.(pem|key|p12|pfx)|id_(rsa|ed25519|ecdsa)[^/]*|mcp-tokens|keys|secrets?|credentials?[^/]*|[^/]*token[^/]*\.json|\.netrc|\.git-credentials)(\/|$)/i;
 const FILE_API = /^\/api\/(files|fs)(\/|$)/;
 
+/** Second décodage (chemin doublement encodé) ; un « % » isolé dans un nom de fichier est laissé tel quel. */
+function decoded(v: string): string {
+  try { return decodeURIComponent(v); } catch { return v; }
+}
+
 export function denied(method: string, path: string, query = ""): string | null {
   for (const d of DENY) {
     if (d.re.test(path) && (!d.methods || d.methods.includes(method))) return d.why;
   }
   if (FILE_API.test(path)) {
     if (method === "DELETE") return "suppression définitive : passe par l'explorateur du cockpit (corbeille)";
-    const params = new URLSearchParams(query);
-    for (const v of params.values()) if (SECRET_PATH.test(decodeURIComponent(v))) return "fichier secret";
+    for (const v of new URLSearchParams(query).values()) if (SECRET_PATH.test(v) || SECRET_PATH.test(decoded(v))) return "fichier secret";
   }
   return null;
 }
@@ -51,7 +56,6 @@ export function scrubListing(body: unknown): unknown {
 
 const HOP = new Set(["connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailer", "transfer-encoding", "upgrade", "host", "cookie", "authorization", "origin", "referer", "x-forwarded-for", "x-forwarded-host", "x-forwarded-proto", "x-forwarded-prefix", "x-cockpit", "content-length"]);
 
-
 /**
  * Forme canonique d'un chemin relayé (correctif revue C1) : décodage jusqu'au point fixe, refus des
  * restes d'encodage, des segments `.`/`..`, des barres obliques inverses et des caractères de contrôle.
@@ -71,6 +75,7 @@ export function canonicalPath(raw: string): string | null {
   const trailing = p.endsWith("/") && p !== "/";
   return "/" + segs.filter((x) => x !== "").join("/") + (trailing ? "/" : "");
 }
+
 async function readCapped(req: Request, max: number): Promise<ArrayBuffer> {
   const buf = await req.arrayBuffer();
   if (buf.byteLength > max) throw new Error("trop gros");
@@ -143,9 +148,9 @@ export async function proxyHttp(req: Request, cellId: string, rawRest: string, a
 
 // ---------- WebSocket (PTY du chat natif, flux temps réel) ----------
 
-export type WsData = { cellId: string; target: string; actor: string; upstream?: WebSocket; queue: Array<string | ArrayBuffer | Uint8Array> };
+export type WsData = { cellId: string; target: string; actor: string; session: string; untrack?: () => void; upstream?: WebSocket; queue: Array<string | ArrayBuffer | Uint8Array> };
 
-export function tryUpgrade(req: Request, server: Server<WsData>, cellId: string, rawRest: string, actor: string, ip: string): Response | undefined {
+export function tryUpgrade(req: Request, server: Server<WsData>, cellId: string, rawRest: string, actor: string, session: string, ip: string): Response | undefined {
   const rest = canonicalPath(rawRest);
   if (rest === null) return new Response("Chemin refusé", { status: 400 });
   const c = cell(cellId);
@@ -155,12 +160,14 @@ export function tryUpgrade(req: Request, server: Server<WsData>, cellId: string,
   if (why) return new Response(`Refusé : ${why}`, { status: 403 });
   const target = c.url.replace(/^http/, "ws") + reencode(rest) + url.search;
   audit(actor, "proxy_ws", `${cellId} ${rest}`, "open", ip);
-  const ok = server.upgrade(req, { data: { cellId, target, actor, queue: [] } satisfies WsData });
+  const ok = server.upgrade(req, { data: { cellId, target, actor, session, queue: [] } satisfies WsData });
   return ok ? undefined : new Response("Upgrade impossible", { status: 400 });
 }
 
 export const wsHandlers = {
   open(ws: ServerWebSocket<WsData>) {
+    if (!sessionAlive(ws.data.session)) { ws.close(4401, "session terminée"); return; }
+    ws.data.untrack = trackChannel(ws.data.session, () => ws.close(4401, "session terminée"));
     const c = cell(ws.data.cellId)!;
     const up = new WebSocket(ws.data.target, {
       // Bun accepte des en-têtes sur le client WebSocket.
@@ -174,12 +181,14 @@ export const wsHandlers = {
     up.onerror = () => { try { ws.close(1011, "upstream error"); } catch { /* déjà fermé */ } };
   },
   message(ws: ServerWebSocket<WsData>, msg: string | Buffer) {
+    touchSession(ws.data.session);
     const up = ws.data.upstream;
     const data = typeof msg === "string" ? msg : new Uint8Array(msg);
     if (up && up.readyState === WebSocket.OPEN) up.send(data);
     else if (ws.data.queue.length < 256) ws.data.queue.push(data);
   },
   close(ws: ServerWebSocket<WsData>) {
+    ws.data.untrack?.();
     try { ws.data.upstream?.close(); } catch { /* rien */ }
   },
 };

@@ -1,5 +1,6 @@
 import type { ServerWebSocket } from "bun";
 import { cell, cellBearer } from "./cells";
+import { sessionAlive, touchSession, trackChannel } from "./channels";
 import { audit } from "./db";
 import { fromClient, fromUpstream, type ChatState, type Out } from "./chat-filter";
 
@@ -20,6 +21,8 @@ export type ChatWsData = {
   cellId: string;
   profile: string;
   actor: string;
+  session: string;
+  untrack?: () => void;
   ip: string;
   upstream?: WebSocket;
   queue: string[];
@@ -36,6 +39,8 @@ function relay(ws: ServerWebSocket<ChatWsData>, o: Out) {
 
 export const chatWsHandlers = {
   open(ws: ServerWebSocket<ChatWsData>) {
+    if (!sessionAlive(ws.data.session)) { ws.close(4401, "session terminée"); return; }
+    ws.data.untrack = trackChannel(ws.data.session, () => ws.close(4401, "session terminée"));
     const c = cell(ws.data.cellId);
     if (!c) { ws.close(1011, "cellule inconnue"); return; }
     // Jeton de 60 s vérifié une seule fois, à l'ouverture du canal (même vérification que l'API REST native).
@@ -52,11 +57,13 @@ export const chatWsHandlers = {
     up.onerror = () => { try { ws.close(1011, "cellule injoignable"); } catch { /* déjà fermé */ } };
   },
   message(ws: ServerWebSocket<ChatWsData>, msg: string | Buffer) {
+    touchSession(ws.data.session);
     const text = typeof msg === "string" ? msg : msg.toString("utf8");
     if (ws.data.upstream?.readyState === WebSocket.OPEN) relay(ws, fromClient(ws.data.st, text));
     else if (ws.data.queue.length < 64) ws.data.queue.push(text);
   },
   close(ws: ServerWebSocket<ChatWsData>) {
+    ws.data.untrack?.();
     try { ws.data.upstream?.close(); } catch { /* déjà fermé */ }
   },
 };

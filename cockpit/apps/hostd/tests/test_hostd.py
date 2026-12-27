@@ -154,7 +154,6 @@ class TestMiniYaml(unittest.TestCase):
             "a: |\n  bloc\n",            # scalaire bloc
             "a: 1\na: 2\n",              # clé en double
             "a:\n\tb: 1\n",              # tabulation
-            "date: 2026-10-20\n",        # date non quotée (PyYAML la convertirait)
             "a: 010\n",                  # octal ambigu
             "a: {b: 1\n",                # collection non fermée
             "a: \"non fermé\n",
@@ -415,6 +414,33 @@ class TestOrg(Base):
     def test_lecture_mini_parseur(self):
         self.d.force_mini_yaml = True
         self.assertEqual(self.ok("org_read")["org"]["teams"][0]["lead"], "redaction")
+
+    def test_date_sans_guillemets(self):
+        """Une date écrite à la main sans guillemets ne doit pas rendre l'organisation illisible."""
+        raw = self.raw.decode("utf-8").replace('updated: "2026-01-01"', "updated: 2026-12-27")
+        self.assertIn("updated: 2026-12-27", raw)
+        self.write(self.path, raw)
+        for mini in (False, True):
+            self.d.force_mini_yaml = mini
+            data = self.ok("org_read")
+            self.assertEqual(data["org"]["updated"], "2026-12-27")
+        self.ok("org_write", {"content": raw + "# fin\n", "expected_sha256": data["sha256"]})
+
+    @unittest.skipUnless(HAVE_YAML, "PyYAML absent")
+    def test_valeur_sans_forme_json(self):
+        """Une valeur que JSON ne sait pas porter donne une erreur claire, jamais une connexion coupée."""
+        raw = self.raw.decode("utf-8").replace('updated: "2026-01-01"', "updated: !!binary aGVsbG8=")
+        self.write(self.path, raw)
+        r = self.err("org_read", None, "invalid_org")
+        self.assertIn("guillemets", r["message"])
+        sha = hashlib.sha256(raw.encode()).hexdigest()
+        self.err("org_write", {"content": raw, "expected_sha256": sha}, "invalid_org")
+
+    def test_reponse_impossible_a_encoder(self):
+        self.d.ops["health"] = lambda args: {"x": datetime.now()}
+        with mock.patch.object(h.sys, "stderr"):
+            self.err("health", None, "internal_error")
+        self.assertEqual(self.journal()[-1]["error"], "internal_error")
 
     def test_ecriture(self):
         content = self.raw.decode("utf-8").replace('updated: "2026-01-01"', 'updated: "2026-01-02"')

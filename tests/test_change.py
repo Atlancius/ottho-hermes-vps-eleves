@@ -52,6 +52,10 @@ class Change(unittest.TestCase):
         self.assertTrue(vc.check(plan(expected_fingerprint="<sha256>"), NOW))
         self.assertTrue(vc.check(plan(checks=[]), NOW))
 
+    def test_chevrons_ordinaires_acceptes(self):
+        self.assertEqual(vc.check(plan(diff="Hermes v1.0.6 -> v1.0.8", checks=["RAM disponible > 4 Go", "latence < 2 s"]), NOW), [])
+        self.assertTrue(vc.check(plan(rollback="revenir à <version précédente>"), NOW))
+
     def test_environnement(self):
         self.assertTrue(vc.check(plan(target={"host": "mon-vps", "environment": "prod"}), NOW))
 

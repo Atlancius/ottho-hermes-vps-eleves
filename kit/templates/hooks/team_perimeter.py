@@ -9,6 +9,8 @@
 - `hermes peer dm|run <profil>` (autre cellule) : seulement vers son supérieur ou ses subordonnés
   directs ; un pair porte le nom du profil cible.
 - Le profil racine `default` d'une cellule reste libre (maintenance).
+Chemins contrôlés : `path`, tous les fichiers d'un `patch` à plusieurs fichiers (format V4A), et dans une
+commande les chemins relatifs, `~` et les `cd` simples. Un `patch` sans chemin lisible est refusé.
 Ce hook est un filet sur le texte des appels d'outils, pas une frontière : tous les profils d'une cellule
 partagent le même utilisateur système. La vraie frontière de confiance est la cellule (conteneur).
 La lecture reste libre. L'organisation vient du fichier unique /opt/org/organisation.yaml (monté en
@@ -21,7 +23,8 @@ import posixpath
 import re
 import sys
 
-PROFILES = "/opt/data/profiles/"
+DATA = "/opt/data"
+PROFILES = DATA + "/profiles/"
 ORG_FILE = os.environ.get("HERMES_ORG_FILE", "/opt/org/organisation.yaml")
 CELL = os.environ.get("HERMES_CELL", "")
 UNRESTRICTED = {"default"}
@@ -95,10 +98,58 @@ WRITE_RE = re.compile(
     r"|Path\([^)]*\)\.(?:unlink|rename|replace|mkdir|touch))")
 
 
+# En-têtes de fichier d'un patch V4A (mêmes motifs que Hermes, plus la variante « Move to: »).
+V4A_RE = re.compile(r"\*\*\*\s*(?:(Update|Add|Delete|Move)\s+File|Move\s+to):\s*(.+)")
+CD_RE = re.compile(r"^[\s({]*(?:cd|pushd)\s+(?:--\s+)?(['\"]?)([^'\"]+?)\1[\s)}]*$")
+REDIRECT_RE = re.compile(r">{1,2}\|?\s*['\"]?([^\s'\"<>|;&()]+)")
+WRITE_CMD_RE = re.compile(r"(?:^|[\s({])(?:tee|cp|mv|rm|trash|touch|ln|mkdir|install|rsync|truncate|chmod|chown|chattr|sed\s+-i\S*)\s+(.*)$", re.S)
+CODE_STRING_RE = re.compile(r"['\"]([^'\"\s]*[/.][^'\"\s]*)['\"]")
+
+
 def block(message):
-    msg = f"[périmètre d'organisation] {message}"
-    print(json.dumps({"decision": "block", "action": "block", "message": msg}, ensure_ascii=False))
+    # ASCII seul (accents échappés) : lisible quel que soit l'encodage de la sortie.
+    print(json.dumps({"decision": "block", "action": "block", "message": f"[périmètre d'organisation] {message}"}))
     sys.exit(2)
+
+
+def resolve(raw, cwd, profile):
+    """Chemins absolus que `raw` peut désigner depuis `cwd` (deux pour ~ : HOME du profil ou de la cellule)."""
+    raw = re.sub(r"^\$(?:HOME|\{HOME\})(?=/|$)", "~", raw)
+    raw = re.sub(r"^\$(?:HERMES_HOME|\{HERMES_HOME\})(?=/|$)", PROFILES + profile, raw)
+    if raw == "~" or raw.startswith("~/"):
+        paths = [f"{PROFILES}{profile}/home{raw[1:]}", DATA + raw[1:]]
+    else:
+        paths = [posixpath.join(cwd, raw)]
+    return ["/" + posixpath.normpath(p).lstrip("/") for p in paths]
+
+
+def edited_files(args):
+    """Chemins écrits par write_file ou patch, tels que donnés par le modèle."""
+    paths = [str(args[k]) for k in ("path", "file_path") if args.get(k)]
+    for line in str(args.get("patch") or "").split("\n"):
+        m = V4A_RE.match(line)
+        if m:
+            paths += m.group(2).split("->") if m.group(1) == "Move" else [m.group(2)]
+    return [p.strip() for p in paths if p.strip()]
+
+
+def command_targets(text, cwd, profile):
+    """Chemins absolus visés par les écritures d'une commande ou d'un code, en suivant les `cd` simples."""
+    found = []
+    for part in re.split(r"&&|\|\||[;\n|]", text):
+        cd = CD_RE.match(part)
+        if cd:
+            cwd = resolve(cd.group(2).strip(), cwd, profile)[0]
+            continue
+        if not WRITE_RE.search(part):
+            continue
+        raws = REDIRECT_RE.findall(part) + CODE_STRING_RE.findall(part)
+        cmd = WRITE_CMD_RE.search(part)
+        if cmd:
+            raws += [w for w in re.findall(r"[^\s'\"<>()]+", cmd.group(1)) if not w.startswith("-")]
+        for raw in raws:
+            found += resolve(raw, cwd, profile)
+    return found
 
 
 def main():
@@ -110,19 +161,25 @@ def main():
     org_broken = bool(ORG_ERROR)
     tool = str(payload.get("tool_name") or "")
     args = payload.get("tool_input") or {}
-    cwd = str(payload.get("cwd") or "/opt/data")
+    cwd = resolve(str(args.get("workdir") or payload.get("cwd") or DATA), DATA, profile)[0]
 
-    if tool in ("write_file", "patch"):
-        raw = str(args.get("path") or args.get("file_path") or "")
-        path = posixpath.normpath(raw if raw.startswith("/") else posixpath.join(cwd, raw))
+    def check(path):
         if PROTECTED_RE.search(path):
             block(f"{profile} ne modifie pas {path} : configuration et hooks passent par l'humain.")
-        if path.startswith(PROFILES):
-            target = path[len(PROFILES):].split("/", 1)[0]
+        if (path + "/").startswith(PROFILES):
+            target = path[len(PROFILES):].split("/", 1)[0] or "(tous)"
             if org_broken and target != profile:
                 block(f"organisation illisible ({ORG_ERROR}) : écriture dans le profil {target} bloquée.")
             if target not in allowed:
                 block(f"{profile} ne modifie pas le profil {target} : hors de son périmètre ({', '.join(sorted(allowed))}).")
+
+    if tool in ("write_file", "patch"):
+        files = edited_files(args)
+        if not files:
+            block(f"{tool} sans chemin de fichier lisible : appel refusé, redonne le chemin de chaque fichier.")
+        for raw in files:
+            for path in resolve(raw, cwd, profile):
+                check(path)
         return
 
     text = "\n".join(str(v) for v in args.values() if isinstance(v, (str, int, float)))
@@ -151,6 +208,8 @@ def main():
         if m.group(1) not in allowed:
             block(f"{profile} : commande d'écriture vers le profil {m.group(1)}, hors de son périmètre "
                   f"({', '.join(sorted(allowed))}). Lecture libre, écriture interdite.")
+    for path in command_targets(text, cwd, profile):
+        check(path)
 
 
 if __name__ == "__main__":

@@ -6,7 +6,8 @@ import { useAppearance } from "../appearance";
 import { Markdown } from "../markdown";
 import type { Agent } from "../types";
 import { cx, fmtTime } from "../util";
-import { type ChatAsk, type ChatItem, useHermesChat } from "./useHermesChat";
+import type { ChatAsk } from "./asks";
+import { type ChatItem, useHermesChat } from "./useHermesChat";
 
 const CHOICE_LABEL: Record<string, string> = { once: "Autoriser une fois", session: "Autoriser pour la conversation", deny: "Refuser" };
 
@@ -188,7 +189,7 @@ function Item({ it, agent }: { it: ChatItem; agent: Agent }) {
   );
 }
 
-function AskCard({ ask, onAnswer }: { ask: ChatAsk; onAnswer: (id: string, result: Record<string, unknown>) => void }) {
+export function AskCard({ ask, onAnswer }: { ask: ChatAsk; onAnswer: (id: string, result: Record<string, unknown>) => void }) {
   const [answers, setAnswers] = useState<Record<string, string>>({});
   if (ask.kind === "approval") {
     return (
@@ -197,7 +198,20 @@ function AskCard({ ask, onAnswer }: { ask: ChatAsk; onAnswer: (id: string, resul
           <IconAlert size={16} />
           <strong>L'agent demande ton accord</strong>
         </div>
-        {ask.description && <p className="muted small">{ask.description}</p>}
+        {ask.description && <p className={cx("muted small", ask.planned && "chat-plan")}>{ask.description}</p>}
+        {ask.jobs.length > 0 && (
+          <>
+            <strong className="small">{ask.jobs.length > 1 ? `Ton accord crée ces ${ask.jobs.length} tâches planifiées :` : "Ton accord crée cette tâche planifiée :"}</strong>
+            <ol className="chat-jobs small">
+              {ask.jobs.map((j, i) => (
+                <li key={i} value={j.index}>
+                  <strong>{j.name}</strong>
+                  {j.summary && <span className="muted chat-plan">{j.summary}</span>}
+                </li>
+              ))}
+            </ol>
+          </>
+        )}
         {ask.command && <pre className="pre chat-cmd">{ask.command}</pre>}
         <div className="btn-row">
           {ask.choices.map((c) => (

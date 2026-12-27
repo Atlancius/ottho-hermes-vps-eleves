@@ -124,7 +124,7 @@ def check_docker():
 def gateway_state(cell, tries=9, pause=5):
     """État de la gateway d'une cellule. Juste après une relance (fin de deploy), la cellule est saine avant que sa
     gateway ait fini de démarrer : « starting » est relu toutes les 5 s pendant 40 s au plus avant de conclure ; tout
-    autre état conclut aussitôt (ERR-040 du pack Academy, 14/12/2026)."""
+    autre état conclut aussitôt."""
     st = {}
     for i in range(tries):
         code, out = run(["docker", "exec", f"hermes-{cell}", "cat", "/opt/data/gateway_state.json"])
@@ -138,7 +138,7 @@ def gateway_state(cell, tries=9, pause=5):
     return st
 
 
-def check_cells(plan, deep, wait_starting=True):
+def check_cells(plan, wait_starting=True):
     guard = json.load(open(os.path.join(KIT, "templates", "guardrails.json")))
     for c in plan["cells"]:
         cell = c["id"]
@@ -220,6 +220,19 @@ def check_cells(plan, deep, wait_starting=True):
                 add(cat, "ok" if state == "connected" else "fail",
                     f"Telegram : {state or 'non configuré'}" + (f" ({plat.get('error_code')})" if plat.get("error_code") else ""),
                     f"sudo ottho-hermes secret telegram {a['id']}" if state != "connected" else "")
+
+
+def check_unplanned(plan):
+    """Cellules et agents encore en place mais absents du plan : à garder (plan) ou à mettre à l'écart (retire)."""
+    sys.path.insert(0, os.path.join(KIT, "lib"))
+    import plan as planlib  # noqa: E402
+    cells, agents = planlib.unplanned(plan)
+    for c in cells:
+        add("hors plan", "warn", f"cellule {c} présente sur le serveur, absente du plan",
+            f"l'ajouter au plan pour la garder, sinon : sudo ottho-hermes retire cellule {c}")
+    for c, p in agents:
+        add("hors plan", "warn", f"agent {p} (cellule {c}) présent sur le serveur, absent du plan",
+            f"l'ajouter au plan pour le garder, sinon : sudo ottho-hermes retire agent {p}")
 
 
 def check_deep(plan):
@@ -360,10 +373,11 @@ def check_firewall():
         add("pare-feu", "ok" if active else "fail", "UFW actif, entrant refusé par défaut" if active and "deny (incoming)" in out else "UFW inactif",
             "sudo ottho-hermes security --only ufw" if not active else "")
         if active:
-            ports = set(re.findall(r"^(\d+)(?:/tcp)?\s+(?:\(v6\)\s+)?ALLOW", out, re.M))
-            extra = sorted(ports - {"22", "80", "443"} - {sshd_port()})
+            ports = set(re.findall(r"^(\d+(?:/udp)?)(?:/tcp)?\s+(?:\(v6\)\s+)?ALLOW", out, re.M))
+            extra = sorted(ports - {"80", "443"} - sshd_ports())
             if extra:
-                add("pare-feu", "warn", f"ports ouverts en plus de SSH/80/443 : {', '.join(extra)}", "sudo ufw delete allow <port>/tcp si inutiles")
+                add("pare-feu", "warn", f"ports ouverts en plus de SSH/80/443 : {', '.join(extra)}",
+                    "sudo ufw delete allow <port>/tcp (ou <port>/udp) si inutiles")
     code, out = run(["fail2ban-client", "status"])
     jails = re.search(r"Jail list:\s*(.*)", out)
     jl = [j.strip() for j in jails.group(1).split(",")] if jails else []
@@ -375,17 +389,17 @@ def check_firewall():
     add("ssh", "ok" if pw and pw.group(1) == "no" else "warn",
         "connexion SSH par clé uniquement" if pw and pw.group(1) == "no" else "connexion SSH par mot de passe encore permise",
         "vérifier une connexion par clé puis : sudo ottho-hermes security --only ssh --ssh-keys-ok" if not (pw and pw.group(1) == "no") else "")
-    if root and root.group(1) == "yes":
+    if root and root.group(1) == "yes" and not (pw and pw.group(1) == "no"):
         add("ssh", "fail", "root peut se connecter par mot de passe", "sudo ottho-hermes security --only ssh --ssh-keys-ok")
     auto = os.path.exists("/etc/apt/apt.conf.d/20auto-upgrades") and '"1"' in open("/etc/apt/apt.conf.d/20auto-upgrades").read()
     add("mises à jour", "ok" if auto else "warn", "mises à jour de sécurité automatiques" if auto else "mises à jour automatiques inactives",
         "sudo ottho-hermes security --only updates" if not auto else "")
 
 
-def sshd_port():
+def sshd_ports():
+    """Tous les ports de sshd (directives Port et ListenAddress), 22 si la configuration est illisible."""
     code, out = run(["sshd", "-T"])
-    m = re.search(r"^port (\d+)", out, re.M)
-    return m.group(1) if m else "22"
+    return set(re.findall(r"^port (\d+)$", out, re.M) + re.findall(r"^listenaddress \S*:(\d+)$", out, re.M)) or {"22"}
 
 
 # --------------------------------------------------------------------------- Paperclip & cockpit
@@ -453,8 +467,9 @@ def main(argv):
     check_system()
     check_docker()
     check_networks(plan)
-    check_cells(plan, deep=False, wait_starting=not summary)
+    check_cells(plan, wait_starting=not summary)
     if not summary:
+        check_unplanned(plan)
         check_org(plan)
         check_peers(plan)
         check_edge(plan)

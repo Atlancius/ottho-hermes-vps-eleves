@@ -12,13 +12,11 @@ export const CELL_PALETTE = ["#F2E5CF", "#E98569", "#80C9C5", "#7C8AA0", "#B8A1E
 const FALLBACK_COLOR = "#7C8F94";
 
 let cells: CellInfo[] = [];
-let loaded = false;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 
 export function setCells(list: CellInfo[]): void {
   cells = list.map((c, i) => ({ ...c, label: c.label || c.id.toUpperCase(), color: /^#[0-9A-Fa-f]{6}$/.test(c.color) ? c.color : CELL_PALETTE[i % CELL_PALETTE.length]!, container: c.container || `hermes-${c.id}` }));
-  loaded = true;
   emit();
 }
 
@@ -32,9 +30,7 @@ export function loadCells(force = false): Promise<CellInfo[]> {
   return pending;
 }
 
-export const cellsLoaded = () => loaded;
 export const getCells = (): CellInfo[] => cells;
-export const cellIds = (): string[] => cells.map((c) => c.id);
 export const cellInfo = (id: string | null | undefined): CellInfo | undefined => (id ? cells.find((c) => c.id === id) : undefined);
 export const isKnownCell = (id: string | null | undefined): id is string => !!cellInfo(id);
 export const cellLabel = (id: string | null | undefined): string => cellInfo(id)?.label ?? (id ? id.toUpperCase() : "");

@@ -12,7 +12,7 @@ Règles : [regles.md](../../references/regles.md). Un changement se fait en deux
 Commence par le skill `diagnostic` sur la partie concernée, en lecture bornée. Note :
 
 - la cible exacte (hôte, cellule, agent, fichier) ;
-- l'empreinte de ce qui va changer : `vps.sh raw sudo -n sha256sum <fichiers concernés>`, puis une empreinte unique de cette sortie (`… | sha256sum`) ;
+- l'empreinte de ce qui va changer : `vps.sh raw sudo -n sha256sum <fichiers concernés>`, puis une empreinte unique de cette sortie (`… | sha256sum` ; macOS sans `sha256sum` : `… | shasum -a 256`) ;
 - l'heure de la mesure (UTC) ;
 - la sauvegarde disponible : instantané hPanel ou du fournisseur (date), copies du kit dans `/opt/ottho-hermes/backups/`.
 
@@ -55,6 +55,23 @@ Montre le plan en clair : ce qui change, ce qui peut couper et combien de temps,
 2. Applique les opérations du plan, un seul lot, rien d'autre. Ne contourne jamais un refus (droits, garde-fou, connecteur) par un accès root ou un détour.
 3. Condition d'arrêt atteinte → retour arrière ciblé (seulement ce que le lot a touché), puis constat.
 4. Vérifie les critères du plan (`verify`, message Telegram par la personne).
+
+## Retirer un agent ou une cellule
+
+Enlever un agent du plan ne l'arrête pas : son profil reste sur le serveur, son bot répond encore et ses clés restent valables. `deploy` et `verify` le signalent (« hors plan »), rien ne part tout seul. Le retrait est une commande à part : elle arrête, archive, puis met à l'écart, sans rien supprimer. Mêmes règles que tout changement (plan écrit, accord, vérification), dans cet ordre :
+
+1. **Décider du reste** : à qui vont ses tâches en cours et ses équipiers (`reports_to`) ? Retirer un cadre demande de rattacher ou de retirer son équipe ; le maître ne se retire pas, il se remplace.
+2. **Plan** : enlève l'agent (ou la cellule et tous ses agents) de `.ottho-hermes/plan.json`, puis `bash .ottho-hermes/vps plan validate` et `vps.sh push-plan`.
+3. **Simulation** : `vps.sh run retire agent <profil> --dry-run` ou `vps.sh run retire cellule <id> --dry-run`. Montre-lui le résultat. Pour un agent, sa cellule s'arrête une à deux minutes : les autres agents de cette cellule ne répondent pas pendant ce temps.
+4. **Retrait**, après accord : la même commande sans `--dry-run`. L'archive va dans `/opt/ottho-hermes/backups/<date>/`, le dossier dans `/docker/_retires/` ; les deux contiennent ses secrets et ne sont lisibles que par root.
+5. **Révocation, par la personne elle-même** : une archive n'annule pas une clé.
+   - bot Telegram : @BotFather, `/revoke` (nouveau jeton, l'ancien ne marche plus) ou `/deletebot` ;
+   - clé de modèle qui ne servait qu'à lui, ou connexion OAuth : console du fournisseur ;
+   - tout autre accès donné à cet agent (messagerie, dépôt, API) : console du service.
+6. **Organisation** : `vps.sh run deploy` met à jour l'organigramme et les SOUL des autres. S'il annonce un `organisation.yaml` modifié et conservé (édité dans le cockpit), retire l'agent dans le cockpit, ou relance avec `--rewrite-org` si elle accepte de perdre ces modifications. Cellule retirée et cockpit installé : `vps.sh run cockpit`.
+7. **Preuve** : `vps.sh run verify` sans ligne « hors plan » pour lui, et son bot ne répond plus sur Telegram.
+
+Revenir en arrière : `retire` affiche la commande qui remet le dossier en place ; remets ensuite l'élément dans le plan, `push-plan`, `deploy`, et saisis de nouveaux secrets si les anciens ont été révoqués. Un agent créé depuis le cockpit est lui aussi « hors plan » : pour le garder, ajoute-le au plan avec le même `profile`.
 
 ## 5. Clore
 

@@ -86,7 +86,7 @@ export function routeL7(method: Method, url: URL, body: unknown, needTotp: () =>
     if (!a || a.kind !== "hermes") return err(404, "not_found", "Agent Hermes inconnu.");
     if (a.profile === "default" || a.role === "maitre" || a.role === "systeme") return err(403, "protected", "Le maître et les profils système ne se suppriment pas depuis le cockpit.");
     if (org.agents().some((x) => x.reports_to === id)) return err(409, "has_reports", "Des agents lui sont rattachés : rattache-les ailleurs d'abord.");
-    const backup = `/root/maj-backups/profile-${a.cell}-${a.profile}-${new Date(now()).toISOString().slice(0, 19).replace(/[-:]/g, "")}Z.tar.gz`;
+    const backup = `/var/backups/cockpit/profile-${a.cell}-${a.profile}-${new Date(now()).toISOString().slice(0, 19).replace(/[-:]/g, "")}Z.tar.gz`;
     org.remove(id);
     pushAudit("agent_delete", `${a.cell}/${a.profile}`);
     return ok({ ok: true, steps: [{ step: "sauvegarde du profil", ok: true, detail: backup }, { step: "profil supprimé dans Hermes", ok: true }, { step: "organisation.yaml mis à jour", ok: true }], backup });

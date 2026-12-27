@@ -27,6 +27,20 @@ CREATE TABLE IF NOT EXISTS alerts_read (alert_id TEXT PRIMARY KEY, read_at INTEG
 CREATE TABLE IF NOT EXISTS agent_appearance (agent_id TEXT PRIMARY KEY, model TEXT NOT NULL, updated_at INTEGER);
 `);
 
+/** Durée de conservation du journal et des alertes lues. */
+export const RETENTION_DAYS = 180;
+
+/** Retire les sessions finies, les enrôlements expirés (avec leur mot de passe en attente) et l'ancien journal. */
+export function purge(now = Date.now()): void {
+  const old = now - RETENTION_DAYS * 86_400_000;
+  db.transaction(() => {
+    db.query("DELETE FROM sessions WHERE expires_at < ?").run(now);
+    db.query("DELETE FROM enroll WHERE expires_at < ?").run(now);
+    db.query("DELETE FROM audit WHERE ts < ?").run(old);
+    db.query("DELETE FROM alerts_read WHERE read_at < ?").run(old);
+  })();
+}
+
 export function audit(actor: string, action: string, target: string | null, result: string, ip: string | null) {
   db.query("INSERT INTO audit (ts, actor, action, target, result, ip) VALUES (?, ?, ?, ?, ?, ?)").run(
     Date.now(), actor, action, target, result.slice(0, 500), ip);

@@ -14,7 +14,7 @@ Règles : [regles.md](../../references/regles.md). Prérequis : phase 4 faite. C
 | Partie | Effet | Coupure possible |
 |---|---|---|
 | `traefik` | version épinglée, journal d'accès JSON, santé locale, TLS ≥ 1.2 strict, en-têtes de sécurité ; installé si absent ; rien avec `traefik.mode: "none"` | Traefik relancé : quelques secondes sans HTTPS |
-| `ufw` | entrant refusé sauf SSH, 80, 443 (la règle SSH est posée **avant** l'activation) | non |
+| `ufw` | entrant refusé, TCP et UDP, sauf SSH, 80, 443 (la règle SSH est posée **avant** l'activation) | les autres services qui écoutent sur Internet, s'il y en a : la simulation les liste |
 | `fail2ban` | bannit les IP qui échouent en SSH et sur les connexions des sites du kit | non |
 | `ssh` | connexion par clé uniquement | non, si une clé fonctionne (contrôle ci-dessous) |
 | `updates` | mises à jour de sécurité quotidiennes | non |
@@ -28,7 +28,10 @@ Domaine personnel (hors Hostinger) : vérifie avant tout que chaque sous-domaine
 
 Après accord : `vps.sh run security --restart-traefik`. Ajoute `--admin-ip <son IP publique>` si elle a une IP fixe (jamais bannie).
 
-Le kit ouvre au pare-feu **tous** les ports SSH réellement utilisés (configuration, `ssh.socket`, connexion en cours). S'il trouve d'autres services qui écoutent sur Internet (panneau d'administration, application installée à la main…), il s'arrête sans rien modifier et les liste : demande-lui pour chacun s'il doit rester joignable, puis relance avec `--allow-port <n>` (un par port à garder) ou `--close-others` (les fermer).
+Le kit ouvre au pare-feu **tous** les ports SSH réellement utilisés (configuration, `ssh.socket`, connexion en cours). S'il trouve d'autres services qui écoutent sur Internet (panneau d'administration, VPN, application installée à la main…), il s'arrête sans rien modifier et les liste. Demande-lui pour chacun s'il doit rester joignable, puis relance avec `--allow-port <n>` pour un service TCP, `--allow-port <n>/udp` pour un service UDP (un par port à garder), ou `--close-others` pour fermer les autres. Exemples :
+- `51820/udp (?)` : WireGuard, un VPN. Si elle se connecte au serveur par ce VPN, le fermer lui coupe l'accès : `--allow-port 51820/udp` ;
+- `443/udp` : HTTP/3 d'un serveur web. Le fermer ne coupe rien, les navigateurs repassent en HTTPS classique ;
+- `123/udp (ntpd)` : serveur d'heure. L'horloge du serveur reste à l'heure même fermé.
 
 Un Traefik existant que le kit ne sait pas adapter sans risque (configuration par fichier statique, commande sous forme de texte) est laissé intact : le script s'arrête et explique ; l'adaptation se fait alors à la main, avec elle.
 

@@ -4,18 +4,16 @@
 import { useSyncExternalStore } from "react";
 import { api } from "./api";
 
-export const FEATURES = ["files", "storage", "publication", "galaxy", "sas", "console", "heavy", "alignment", "backups", "notify"] as const;
+export const FEATURES = ["files", "storage", "notify"] as const;
 export type Feature = (typeof FEATURES)[number];
 export type Capabilities = Record<Feature, boolean>;
 
 const NONE = Object.fromEntries(FEATURES.map((f) => [f, false])) as Capabilities;
 let caps: Capabilities = NONE;
-let loaded = false;
 const listeners = new Set<() => void>();
 
 export function setCapabilities(c: Partial<Capabilities>): void {
   caps = Object.fromEntries(FEATURES.map((f) => [f, c[f] === true])) as Capabilities;
-  loaded = true;
   listeners.forEach((l) => l());
 }
 
@@ -29,9 +27,7 @@ export function loadCapabilities(force = false): Promise<Capabilities> {
   return pending;
 }
 
-export const capabilitiesLoaded = () => loaded;
 export const hasFeature = (f: Feature): boolean => caps[f];
-export const getCapabilities = (): Capabilities => caps;
 
 export function useCapabilities(): Capabilities {
   return useSyncExternalStore(

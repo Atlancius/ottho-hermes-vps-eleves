@@ -39,11 +39,6 @@ export function serverNow(): number {
   return Date.now() + offsetMs;
 }
 
-/** Écart serveur − navigateur en millisecondes (positif : le PC retarde). */
-export function clockOffset(): number {
-  return offsetMs;
-}
-
 export function onClockChange(fn: () => void): () => void {
   listeners.add(fn);
   return () => {

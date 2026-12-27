@@ -19,17 +19,24 @@ Kit Ottho Hermes VPS, commandes (en root) :
   plan-set                Enregistre le plan lu sur l'entrée standard (JSON, sans secret)
   plan-show               Affiche le plan enregistré et ses valeurs dérivées
   prepare                 Socle : Docker, réglages du démon, réseaux internes, dossiers
-  deploy                  Cellules Hermes, profils, organisation, garde-fous, liens entre agents
+  deploy [--only <cellule>] [--update-images] [--force-souls] [--rewrite-org]
+                          Cellules Hermes, profils, organisation, garde-fous, liens entre agents
+  retire agent <profil> | retire cellule <id> [--dry-run]
+                          Met à l'écart un agent ou une cellule absents du plan (archive datée, rien de supprimé)
   secret <action> ...     Saisie masquée des secrets (jetons Telegram, clés de modèle), à lancer
                           toi-même dans un terminal : sudo ottho-hermes secret help
-  telegram-test [agent]   Vérifie chaque bot (getMe) et envoie un message de test à son humain
+  telegram-test [agent] [--send]
+                          Vérifie chaque bot (getMe) ; avec --send, envoie aussi un message de test à son humain
   security [--dry-run] [--only <partie>]
                           Durcissement : pare-feu, fail2ban, SSH, Traefik, mises à jour, Docker
   paperclip [--dry-run]   Déploie Paperclip (image du catalogue Hostinger, épinglée)
   cockpit [--dry-run]     Construit et installe l'interface Cockpit Hermes
   cockpit-enroll          Affiche le lien d'inscription unique du cockpit (à lancer toi-même)
-  verify [--json]         Contrôle complet de l'installation
+  cockpit-reset           Mot de passe ou téléphone perdu : retire le compte et donne un lien neuf (à lancer toi-même)
+  verify [--json] [--deep]
+                          Contrôle complet de l'installation ; --deep fait répondre chaque agent (coût du modèle)
   status                  Résumé court de l'état
+  logs <étape>            Reprend le suivi d'une étape longue (prepare, deploy, retire, security, paperclip, cockpit)
   version                 Version du kit
 EOF
 }
@@ -89,6 +96,7 @@ case "$cmd" in
   plan-set|plan-show) exec bash "$KIT_DIR/steps/plan.sh" "$cmd" "$@" ;;
   prepare) run_detached prepare bash "$KIT_DIR/steps/prepare.sh" "$@" ;;
   deploy) run_detached deploy bash "$KIT_DIR/steps/deploy.sh" "$@" ;;
+  retire) run_detached retire bash "$KIT_DIR/steps/retire.sh" "$@" ;;
   secret) exec bash "$KIT_DIR/steps/secret.sh" "$@" ;;
   telegram-test) exec python3 "$KIT_DIR/steps/telegram_test.py" "$@" ;;
   security) run_detached security bash "$KIT_DIR/steps/security.sh" "$@" ;;
@@ -96,6 +104,7 @@ case "$cmd" in
   cockpit) run_detached cockpit bash "$KIT_DIR/steps/cockpit.sh" "$@" ;;
   logs) follow_log "${1:?usage : ottho-hermes logs <étape>}" ;;
   cockpit-enroll) exec bash "$KIT_DIR/steps/cockpit.sh" --enroll "$@" ;;
+  cockpit-reset) exec bash "$KIT_DIR/steps/cockpit.sh" --reset-account "$@" ;;
   verify) exec python3 "$KIT_DIR/steps/verify.py" "$@" ;;
   status) exec python3 "$KIT_DIR/steps/verify.py" --summary "$@" ;;
   *) echo "Commande inconnue : $cmd" >&2; usage >&2; exit 2 ;;

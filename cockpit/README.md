@@ -1,4 +1,4 @@
-# Cockpit Hermes — édition apprenant
+# Cockpit Hermes, édition apprenant
 
 Cockpit web pour voir et piloter un système d'agents [Hermes Agent](https://github.com/NousResearch/hermes-agent) installé sur ton VPS : 1 à 8 **cellules** Hermes (conteneurs `hermes-<cellule>`), un **Maître** qui délègue à des **cadres** et à leurs **équipes**.
 
@@ -13,7 +13,6 @@ Ce document est le **contrat d'installation** suivi par le plugin Claude Code `o
 | `apps/hostd/` | `cockpit-hostd`, démon hôte root à catalogue fermé (Python, bibliothèque standard) ; voir son `README.md` |
 | `infra/cockpit/` | `Dockerfile` (multi-étapes), `docker-compose.yml`, variante `docker-compose.traefik-net.yml`, `.env.example`, `cells.example.json` |
 | `infra/org/organisation.example.yaml` | Organisation d'exemple (Maître, deux cadres, une équipe) |
-| `infra/hooks/` | Hook Hermes facultatif `team_perimeter.py` : un chef ne modifie que les profils de son équipe |
 
 ## Ce que l'installation doit fournir sur le VPS
 
@@ -30,7 +29,7 @@ Ce document est le **contrat d'installation** suivi par le plugin Claude Code `o
 
 ```json
 {
-  "admin": { "url": "http://172.31.20.10:9119", "username": "cockpit", "key_hex": "<HERMES_DASHBOARD_BASIC_AUTH_SECRET en hexadécimal>",
+  "admin": { "url": "http://172.31.20.10:4860", "username": "cockpit", "key_hex": "<HERMES_DASHBOARD_BASIC_AUTH_SECRET en hexadécimal>",
              "token": "<HERMES_DASHBOARD_SESSION_TOKEN de la cellule, Hermes ≥ 1.0>",
              "label": "ADMIN", "color": "#F2E5CF", "container": "hermes-admin" }
 }
@@ -51,6 +50,7 @@ Ce document est le **contrat d'installation** suivi par le plugin Claude Code `o
 | `COCKPIT_NATIVE_HOSTNAME` | (obligatoire) | Domaine des écrans natifs (origine séparée) |
 | `COCKPIT_BUS_NETWORK` | `cockpit-bus` | Réseau Docker externe partagé avec les cellules |
 | `COCKPIT_IP` | `172.31.20.2` | Adresse fixe du gateway sur ce réseau |
+| `COCKPIT_TRUSTED_PROXIES` | `172.31.20.1` | Adresses ou sous-réseaux de Traefik vus par le gateway, séparés par des virgules : les seuls crus pour l'adresse du visiteur (`X-Forwarded-For`). Traefik en mode hôte : la passerelle de `cockpit-bus` ; Traefik sur un réseau Docker : le sous-réseau de ce réseau |
 | `COCKPIT_FEATURES` | vide | Fonctions (voir ci-dessous) |
 | `TRAEFIK_ENTRYPOINT` | `websecure` | Point d'entrée HTTPS de Traefik |
 | `TRAEFIK_CERTRESOLVER` | `letsencrypt` | Résolveur de certificats |
@@ -61,10 +61,11 @@ Ce document est le **contrat d'installation** suivi par le plugin Claude Code `o
 
 ### Fonctions (`COCKPIT_FEATURES`)
 
-Liste séparée par des virgules parmi `files, storage, publication, galaxy, sas, console, heavy, alignment, backups, notify`.
+Liste séparée par des virgules parmi `files, storage, notify`.
 
 - **Vide (défaut)** : `files,storage`, plus `notify` si cockpit-hostd signale un bot Telegram configuré.
-- Fonctions livrées dans cette édition : `files` (explorateur, corbeille, mémoire des agents), `storage` (occupation disque, nettoyages guidés), `notify` (messages Telegram via hostd). Les autres noms sont acceptés mais restent inactifs.
+- `files` : explorateur, corbeille, mémoire des agents. `storage` : occupation disque, nettoyages guidés. `notify` : messages Telegram via hostd (alerte à chaque connexion, contrôle quotidien de l'organisation). Un nom inconnu est ignoré.
+- L'alerte de connexion passe par le bot du Maître : relier ce bot (`sudo ottho-hermes secret telegram <agent>`), puis lancer `sudo ottho-hermes cockpit`, qui envoie un message d'essai. Sans bot, le cockpit marche mais aucune alerte ne part.
 - Une fonction coupée disparaît du menu, de l'accueil, de la palette de commandes et des anomalies ; ses routes répondent `501 {"error":"disabled"}`. `GET /api/capabilities` (connecté) renvoie l'état de chaque fonction.
 
 ## Construire et déployer
@@ -91,7 +92,15 @@ docker exec cockpit-gateway bun src/cli.ts enroll-link
 - Affiche **uniquement** l'URL `https://<COCKPIT_HOSTNAME>/enroll?token=…`, valable 24 h, à usage unique ; relancer la commande crée un nouveau lien et annule le précédent.
 - Code de sortie `3` si un compte existe déjà (un seul compte par cockpit).
 - Sur la page : identifiant, mot de passe (12 caractères minimum), puis QR code à scanner dans une application TOTP et code à 6 chiffres.
-- Si `notify` est actif, un lien est aussi envoyé sur Telegram au premier démarrage.
+- Le lien n'est envoyé nulle part ailleurs : pas de Telegram, l'agent qui tient le bot pourrait le lire.
+
+### Mot de passe ou téléphone perdu
+
+```bash
+sudo ottho-hermes cockpit-reset
+```
+
+Retire le compte, ferme toutes ses sessions et donne un lien d'inscription neuf. Agents, conversations et fichiers ne sont pas touchés. Sans le kit : `docker exec cockpit-gateway bun src/cli.ts reset-account` (code de sortie `3` si aucun compte n'existe). Seul l'administrateur du serveur peut le faire : aucune page du cockpit ne le propose.
 
 ### Mise à jour et retour arrière
 
@@ -101,9 +110,8 @@ Nouvelle version : changer `COCKPIT_VERSION` dans `.env`, puis `docker compose b
 
 ```bash
 cd apps/gateway && bun install && bun run typecheck && bun test
-cd apps/web && bun install && bun run typecheck && bun run build
+cd apps/web && bun install && bun run typecheck && bun test && bun run build
 cd apps/hostd && python -m unittest discover -s tests && python -m py_compile cockpit_hostd.py client.py
-cd infra/hooks && HOOK=team_perimeter.py ORG=../org/organisation.example.yaml sh test_team_perimeter.sh
 ```
 
 Mode démo du client (données fictives, aucune action réelle), sur un hôte local uniquement : `cd apps/web && bun run dev`, puis `http://localhost:5173/?mock=1`. Paramètres : `&mockcells=1..8` (nombre de cellules, 3 par défaut), `&mockfeatures=files,storage,notify` (ou `none`).
@@ -112,6 +120,8 @@ Mode démo du client (données fictives, aucune action réelle), sur un hôte lo
 
 - Un seul compte, mot de passe argon2id + TOTP ; re-confirmation TOTP (5 min) pour les actions sensibles (arrêt de conteneur, création ou suppression d'agent, vidage de corbeille…).
 - Cookies `HttpOnly`, `Secure`, `SameSite=Strict` ; en-tête `X-Cockpit: 1` exigé sur toute mutation (CSRF) ; limites de débit dans Traefik et dans le gateway.
-- Écrans natifs servis sur une origine séparée par ticket à usage unique ; le proxy refuse `/api/env`, les mises à jour, les plugins, la suppression de profils et la lecture des fichiers secrets.
+- Déconnexion, fin de session ou réinitialisation du compte : chat, terminal natif et flux d'activité encore ouverts sont coupés (en moins de 15 secondes).
+- Écrans natifs servis sur une origine séparée par ticket à usage unique ; le proxy refuse `/api/env`, les mises à jour, les plugins, la suppression de profils et la lecture des fichiers secrets. Une écriture ou un WebSocket n'y est accepté que s'il part de l'écran natif lui-même.
+- **Limite connue** : toutes les cellules partagent cette origine native. Une cellule compromise peut donc agir sur les écrans natifs des autres cellules tant que tu as un écran natif ouvert, mais pas sur le cockpit lui-même. Une origine par cellule demanderait un nom DNS et un certificat de plus par cellule.
 - Le gateway n'a aucun droit sur l'hôte : tout passe par `cockpit-hostd` (catalogue fermé, aucun shell, journal de chaque opération).
 - Jamais de secret dans ce dépôt ni dans `.env` : uniquement dans `secrets/` (uid 10050, `chmod 600`) et `/etc/cockpit-hostd/`.

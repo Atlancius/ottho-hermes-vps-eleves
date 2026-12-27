@@ -23,7 +23,7 @@ const lazyPage = (node: ReactNode, label: string) => (
 
 export function App() {
   return (
-    <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+    <BrowserRouter>
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/enroll" element={<EnrollPage />} />

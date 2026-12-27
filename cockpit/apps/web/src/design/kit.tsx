@@ -3,7 +3,7 @@
 //     M01 ivoire / orange : par défaut le Maître et les chefs (cadres), attentif, assuré ;
 //     M02 prune / menthe  : par défaut les agents (équipes, perso, système), accueillant, salue ;
 //     M03 mini corail     : sous-agents et états vides « doux », curieux.
-//   Premier kit du cockpit (assets-src/kit-classique) : S01–S03 lisses, F01–F03 en feutrine.
+//   Premier kit du cockpit (assets-src/kit-classique) : S01 à S03 lisses, F01 à F03 en feutrine.
 // Chaque agent peut recevoir n'importe lequel des 9 (src/appearance.ts).
 // Deux cadrages : « entier » (robot complet, marges serrées) et « buste » (carré tête + épaules, pour les avatars).
 
@@ -22,12 +22,6 @@ export const KIT_RATIO: Record<KitRobot, number> = {
   f01: 0.7637, f02: 0.7234, f03: 0.7673,
 };
 const SIZES: Record<KitForm, number[]> = { entier: [192, 512, 1024], buste: [96, 192, 512] };
-
-export const KIT_LABEL: Record<KitRobot, string> = {
-  m01: "robot ivoire et orange", m02: "robot prune et menthe", m03: "mini robot corail",
-  s01: "robot ivoire et or", s02: "robot corail et laiton", s03: "robot turquoise et ivoire",
-  f01: "robot en feutrine sauge", f02: "robot en feutrine orange", f03: "robot en feutrine lilas",
-};
 
 /** Fichier le plus petit qui couvre `px` pixels d'écran (côté le plus long) à la densité de l'écran. */
 export function kitSrc(robot: KitRobot, form: KitForm, px = 192): string {

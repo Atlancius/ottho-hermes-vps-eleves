@@ -14,7 +14,6 @@ import { useMediaQuery } from "../hooks";
 import { PX_FRAMES, PX_H, PX_PALETTE, PX_W } from "../pixelRobotFrames";
 import { cx } from "../util";
 
-export const PX_FRAME_COUNT = PX_FRAMES.length;
 /** Image affichée quand le robot ne marche pas (passage : pieds presque joints). */
 const STILL_FRAME = 2;
 

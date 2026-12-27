@@ -1,4 +1,4 @@
-// F09 — QG 3D en plein écran : QgScene (variante « full ») du module QG, avec sa légende et son fil d'activité.
+// QG 3D en plein écran : QgScene (variante « full ») du module QG, avec sa légende et son fil d'activité.
 // Vue en lecture seule : elle ne modifie jamais l'organisation.
 
 import { useMemo } from "react";

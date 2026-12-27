@@ -20,7 +20,7 @@ Ton agent te donne la commande exacte (`vps.sh cmd secret telegram <agent>`). Tu
 ## Tester
 
 - `/start` puis un message à chaque bot : il doit répondre.
-- Côté serveur : `scripts/vps.sh run telegram-test` (jeton valide, accès réservé, bot connecté à la gateway).
+- Côté serveur : `bash .ottho-hermes/vps run telegram-test` (jeton valide, accès réservé, bot connecté à la gateway).
 
 ## Problèmes fréquents
 

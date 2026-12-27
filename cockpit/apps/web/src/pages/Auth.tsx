@@ -6,13 +6,9 @@ import { IconArrowRight, IconLock, IconShield, IconUser } from "../components/ic
 import { Orrery } from "../components/Orrery";
 import { ErrorNote, Eyebrow, Loading } from "../components/ui";
 import { KitImg, kitSrc, type KitRobot } from "../design/kit";
-import { cx } from "../util";
+import { cx, safeNext } from "../util";
 import { useNow } from "../hooks";
 import type { AuthState, EnrollStart } from "../types";
-
-function safeNext(n: string | null): string {
-  return n && n.startsWith("/") && !n.startsWith("//") && !n.startsWith("/login") && !n.startsWith("/enroll") ? n : "/";
-}
 
 const utcFmt = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
 

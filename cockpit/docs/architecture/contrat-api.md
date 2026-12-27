@@ -11,29 +11,29 @@ Source unique pour le client web (`apps/web`), le serveur (`apps/gateway`) et le
 - État d'une chose : `"ok" | "warn" | "error" | "unknown"`. État d'un agent : `"working" | "idle" | "sleeping" | "error" | "unknown"`.
 - **Fonction coupée** (`COCKPIT_FEATURES`) : toute route qui en dépend répond `501 {"error": "disabled", "feature": "<nom>", "message": "…"}`.
 
-## Configuration du client — cellules et fonctions
+## Configuration du client : cellules et fonctions
 
 | Méthode | Chemin | Réponse |
 |---|---|---|
-| GET | `/api/capabilities` | `{files, storage, publication, galaxy, sas, console, heavy, alignment, backups, notify}` : booléens (seuls `files`, `storage`, `notify` peuvent valoir `true` dans cette édition) |
+| GET | `/api/capabilities` | `{files, storage, notify}` : booléens |
 | GET | `/api/cells` | `Array<{id, label, color, container}>` dans l'ordre de `cells.json` (1 à 8 cellules) |
 
-Routes par fonction : `files` → `/api/files/*`, `/api/trash*` ; `storage` → `/api/storage*` ; `notify` → messages Telegram (aucune route). Les préfixes des autres éditions (`/api/publication`, `/api/galaxy`, `/api/sas`, `/api/console`, `/api/heavy`, `/api/restic`, `/api/alignment`, `/api/host/backups`, `/api/host/crons`) répondent toujours `disabled`.
+Routes par fonction : `files` → `/api/files/*`, `/api/trash*` ; `storage` → `/api/storage*` ; `notify` → messages Telegram (aucune route).
 
-## Authentification — `/api/auth`
+## Authentification : `/api/auth`
 
 | Méthode | Chemin | Corps | Réponse |
 |---|---|---|---|
-| GET | `/api/auth/state` | — | `{enrolled: bool, authenticated: bool, user?: {username}, totpFreshUntil?: number}` |
+| GET | `/api/auth/state` | aucun | `{enrolled: bool, authenticated: bool, user?: {username}, totpFreshUntil?: number}` |
 | POST | `/api/auth/enroll` | `{token, username, password}` | `{otpauthUri, secretBase32}` (compte en attente de confirmation) |
 | POST | `/api/auth/enroll/confirm` | `{token, code}` | `{ok: true}` + cookie de session |
 | POST | `/api/auth/login` | `{username, password, code}` | `{ok: true}` + cookie |
 | POST | `/api/auth/reauth` | `{code}` | `{totpFreshUntil}` (valable 5 min) |
-| POST | `/api/auth/logout` | — | `{ok: true}` |
+| POST | `/api/auth/logout` | aucun | `{ok: true}` ; les WebSockets et flux ouverts par cette session se ferment (code 4401) |
 
-Mot de passe ≥ 12 caractères. Enrôlement possible une seule fois, avec un jeton à usage unique valable 24 h (lien `/enroll?token=…`) obtenu par `docker exec cockpit-gateway bun src/cli.ts enroll-link` (code de sortie 3 si un compte existe déjà) ; si `notify` est actif, un lien est aussi envoyé sur Telegram au démarrage.
+Mot de passe ≥ 12 caractères. Enrôlement possible une seule fois, avec un jeton à usage unique valable 24 h (lien `/enroll?token=…`) obtenu par `docker exec cockpit-gateway bun src/cli.ts enroll-link` (code de sortie 3 si un compte existe déjà). Compte perdu : `docker exec cockpit-gateway bun src/cli.ts reset-account` retire le compte et ses sessions, puis écrit un lien neuf (code 3 si aucun compte). Un code TOTP ne sert qu'une fois, même présenté deux fois en même temps. Essais ratés : 5 par adresse en 15 minutes (par session pour `reauth`), puis 429 ; au-delà de 30 échecs toutes adresses confondues, un essai toutes les 2 secondes, 20 en attente au plus. Sessions expirées, liens périmés et journal de plus de 180 jours sont purgés chaque jour.
 
-## Vue d'ensemble — `/api/overview`
+## Vue d'ensemble : `/api/overview`
 
 ```ts
 type Overview = {
@@ -69,8 +69,10 @@ type Gap = { kind: "missing_in_org"|"missing_profile"; cell: string; profile: st
 
 - `/c/<cellule>/…` → dashboard Hermes natif d'une cellule de `cells.json` (identifiant `^[a-z][a-z0-9-]{0,30}$`, 404 sinon), authentifié par le cockpit avec le jeton de déploiement de la cellule (Hermes ≥ 1.0) ou un jeton HMAC de 60 s (Hermes < 1.0). Routes natives utiles : `/chat?profile=<p>&resume=<sid>`, `/sessions`, `/profiles`, `/skills?profile=<p>`, `/config?profile=<p>`, `/logs`, `/cron`, `/kanban`.
 - Refusés par le proxy (403) : `/api/env*`, `/api/hermes/update*`, `/api/local-models*`, `/api/gateway/migrate*`, installation de plugins, `DELETE /api/profiles/*`.
+- Écriture ou WebSocket : 403 sauf si la requête part de l'origine native elle-même (`Origin`, ou `Sec-Fetch-Site: same-origin`).
+- Origine commune à toutes les cellules : limite décrite dans `README.md` (Sécurité).
 
-## Serveur (hôte) — via `cockpit-hostd`
+## Serveur (hôte), via `cockpit-hostd`
 
 | Méthode | Chemin | Réponse / effet |
 |---|---|---|
@@ -107,10 +109,11 @@ Socket unix `/run/cockpit-hostd/hostd.sock`. Une requête par connexion : une li
 | GET `/api/files/zones` | `[{id, label, path, write, available}]` |
 | GET `/api/files/list?zone&path` | `{zone, path, write, entries:[{name, path, type:"dir"|"file", size, mtime, mime}], truncated}` (secrets exclus) |
 | GET `/api/files/read?zone&path` | `{name, path, mime, encoding:"utf8"|"base64", content, size, sha256, truncated, masked, editable}` |
-| PUT `/api/files/text` `{zone, path, content, expectedSha256?}` | `{sha256, message}` ; 409 si conflit ; ≈ 60 Ko max (au-delà : téléversement) |
+| PUT `/api/files/text` `{zone, path, content, expectedSha256?, create?}` | `{sha256, message}` ; 5 Mo max. Fichier neuf : `create: true`, 409 `exists` si le nom est pris. Fichier existant : `expectedSha256` obligatoire, 409 `conflict` s'il a changé |
 | POST `/api/files/mkdir|rename|move|trash` | `{message}` |
 | POST `/api/files/upload?zone&path&offset&final=0|1` (corps brut ≤ 8 Mo) | `{received}` puis fichier final |
-| GET `/api/files/download?zone&path` | fichier |
+| GET `/api/files/download/prepare?zone&path` | `{id, name, size}` après contrôle du fichier ; 403 avec un message s'il contient un secret ou s'il s'agit d'un texte de plus de 100 Mo |
+| GET `/api/files/download?zone&path&id?` | contenu exact, envoyé par morceaux ; la connexion est coupée si le fichier change en route |
 | GET `/api/trash` · POST `/api/trash/restore {name}` · POST `/api/trash/empty` (TOTP) | |
 | GET `/api/storage` | `{state:"computing"|"ready", zones, trash, varLog, docker, disk, asOf}` |
 | GET `/api/storage/cleanup` | `[{id, label, description, estimatedBytes}]` ; POST `{items}` (TOTP) → `{freedBytes, results}` |

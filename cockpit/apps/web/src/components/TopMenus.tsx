@@ -216,7 +216,7 @@ export function AccountMenu({ username }: { username?: string }) {
           <span className="account-face" aria-hidden="true">
             {(username ?? "?").slice(0, 1).toUpperCase()}
           </span>
-          <span className="account-name">{username ?? "—"}</span>
+          <span className="account-name">{username ?? "?"}</span>
           <IconChevronDown size={14} />
         </button>
       }
@@ -227,7 +227,7 @@ export function AccountMenu({ username }: { username?: string }) {
             {(username ?? "?").slice(0, 1).toUpperCase()}
           </span>
           <div className="stack-sm" style={{ gap: 0 }}>
-            <span className="strong">{username ?? "—"}</span>
+            <span className="strong">{username ?? "?"}</span>
             <span className="faint small">Opérateur du cockpit</span>
           </div>
         </div>

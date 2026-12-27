@@ -277,16 +277,15 @@ def paperclip(dock):
 
 
 def listening():
-    code, out = run(["ss", "-H", "-tlnp"])
     ports = []
-    for line in out.splitlines():
+    for proto, line in [(p, l) for p, opt in (("tcp", "-tlnp"), ("udp", "-ulnp")) for l in run(["ss", "-H", opt])[1].splitlines()]:
         parts = line.split()
         if len(parts) < 4:
             continue
         local = parts[3]
         proc = re.search(r'users:\(\("([^"]+)"', line)
         host, _, port = local.rpartition(":")
-        ports.append({"addr": host.strip("[]"), "port": int(port) if port.isdigit() else port,
+        ports.append({"proto": proto, "addr": host.strip("[]"), "port": int(port) if port.isdigit() else port,
                       "process": proc.group(1) if proc else None,
                       "public": host.strip("[]") not in ("127.0.0.1", "::1", "127.0.0.53", "127.0.0.54")})
     return ports

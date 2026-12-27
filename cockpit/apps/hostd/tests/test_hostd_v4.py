@@ -1,5 +1,6 @@
-"""Tests v4 de cockpit-hostd : activité des agents (SQLite en lecture seule), limite explicite de fs_write_text."""
+"""Tests v4 de cockpit-hostd : activité des agents (SQLite en lecture seule), limite de fs_write_text."""
 
+import io
 import json
 import os
 import socket
@@ -52,14 +53,14 @@ class TestActivite(V3Base):
             session("r-old", "cli", NOW - 90000, NOW - 86000),
             ("INSERT INTO messages (session_id, content) VALUES (?, ?)", ("r1", "SECRET-MSG contenu privé")),
         ])
-        make_db(os.path.join(prof, "creative-studio", "state.db"), SESSIONS_SQL, [
+        make_db(os.path.join(prof, "studio", "state.db"), SESSIONS_SQL, [
             session("c-sub", "subagent", NOW - 30, NOW - 3, parent="r-parent"),
             session("c-cron", "cron", NOW - 120, NOW - 100, ended=NOW - 100),
         ])
         make_db(os.path.join(prof, "seo-geo", "state.db"), SESSIONS_SQL, [
             session("s-api", "api_server", NOW - 50, NOW - 4, origin=json.dumps({"peer_profile": "pilote"})),
         ])
-        make_db(os.path.join(prof, "publication-director", "state.db"), SESSIONS_SQL, [
+        make_db(os.path.join(prof, "redaction", "state.db"), SESSIONS_SQL, [
             session("p1", "cron", NOW - 4000, NOW - 3600, ended=NOW - 3600)])
         os.makedirs(os.path.join(prof, "sleepy"))
         make_db(os.path.join(prof, "sleepy", "state.db"), SESSIONS_SQL, [session("z1", "cli", NOW - 50, NOW - 5)])
@@ -71,12 +72,12 @@ class TestActivite(V3Base):
         make_db(os.path.join(b, "kanban.db"), KANBAN_SQL, [
             ("INSERT INTO tasks VALUES (?,?,?,?,?,?,?,?,?,?)",
              ("t_live", f"QA pixels {'x' * 200} API_KEY=zzz", "corps privé", "researcher", "running",
-              "publication-director", int(NOW - 400), int(NOW - 300), int(NOW + 600), int(NOW - 30))),
+              "redaction", int(NOW - 400), int(NOW - 300), int(NOW + 600), int(NOW - 30))),
             ("INSERT INTO tasks VALUES (?,?,?,?,?,?,?,?,?,?)",
-             ("t_review", "Relire la copie", None, "aait-social", "review", "publication-director",
+             ("t_review", "Relire la copie", None, "reseaux", "review", "redaction",
               int(NOW - 7200), int(NOW - 7000), None, int(NOW - 3600))),
             ("INSERT INTO tasks VALUES (?,?,?,?,?,?,?,?,?,?)",
-             ("t_done", "Ancienne", None, "researcher", "done", "publication-director", int(NOW - 9000), None, None, None)),
+             ("t_done", "Ancienne", None, "researcher", "done", "redaction", int(NOW - 9000), None, None, None)),
             ("INSERT INTO task_events (task_id, kind, payload, created_at) VALUES (?,?,?,?)",
              ("t_live", "created", json.dumps({"assignee": "researcher"}), int(NOW - 400))),
             ("INSERT INTO task_events (task_id, kind, payload, created_at) VALUES (?,?,?,?)",
@@ -84,7 +85,7 @@ class TestActivite(V3Base):
             ("INSERT INTO task_events (task_id, kind, payload, created_at) VALUES (?,?,?,?)",
              ("t_live", "heartbeat", None, int(NOW - 30))),
             ("INSERT INTO task_events (task_id, kind, payload, created_at) VALUES (?,?,?,?)",
-             ("t_live", "commented", json.dumps({"author": "publication-director", "len": 42}), int(NOW - 60))),
+             ("t_live", "commented", json.dumps({"author": "redaction", "len": 42}), int(NOW - 60))),
             ("INSERT INTO task_events (task_id, kind, payload, created_at) VALUES (?,?,?,?)",
              ("t_review", "review_requested", json.dumps({"summary": "RÉSUMÉ-PRIVÉ"}), int(NOW - 120))),
             ("INSERT INTO task_events (task_id, kind, payload, created_at) VALUES (?,?,?,?)",
@@ -99,10 +100,10 @@ class TestActivite(V3Base):
         b = os.path.join(self.cells_dir, "business", "data")
         conn = sqlite3.connect(os.path.join(b, "kanban.db"))
         conn.execute("INSERT INTO tasks VALUES (?,?,?,?,?,?,?,?,?,?)",
-                     ("t_qa", "Readback seul story", None, "publication-director", "review", "publication-director",
+                     ("t_qa", "Readback seul story", None, "redaction", "review", "redaction",
                       int(NOW - 250), int(NOW - 200), None, int(NOW - 60)))
-        for kind, payload, ago in (("created", {"assignee": "publisher-qa"}, 250), ("spawned", {"pid": 1}, 200),
-                                   ("commented", {"author": "publisher-qa", "len": 10}, 60),
+        for kind, payload, ago in (("created", {"assignee": "relecteur"}, 250), ("spawned", {"pid": 1}, 200),
+                                   ("commented", {"author": "relecteur", "len": 10}, 60),
                                    ("review_requested", {"summary": "PRIVÉ"}, 50)):
             conn.execute("INSERT INTO task_events (task_id, kind, payload, created_at) VALUES (?,?,?,?)",
                          ("t_qa", kind, json.dumps(payload), int(NOW - ago)))
@@ -111,16 +112,16 @@ class TestActivite(V3Base):
         data = self.ok("activity_now")
         links = {l["id"]: l for l in data["links"]}
         k = links["kanban:business:t_qa"]
-        self.assertEqual((k["from"], k["to"], k["live"]), ("business/publisher-qa", "business/publication-director", True))
+        self.assertEqual((k["from"], k["to"], k["live"]), ("business/relecteur", "business/redaction", True))
         talk = [l for l in data["links"] if l["id"].startswith("talk:business:t_qa:")]
         self.assertTrue(talk)
         self.assertTrue(all((l["from"], l["to"], l["kind"], l["live"]) ==
-                            ("business/publisher-qa", "business/publication-director", "peer", True) for l in talk))
+                            ("business/relecteur", "business/redaction", "peer", True) for l in talk))
         cm = [f for f in data["feed"] if f["kind"] == "commented" and "Readback" in f["text"]][0]
-        self.assertEqual((cm["actor"], cm["target"]), ("publisher-qa", "publication-director"))
+        self.assertEqual((cm["actor"], cm["target"]), ("relecteur", "redaction"))
         rr = [f for f in data["feed"] if f["kind"] == "review_requested" and "Readback" in f["text"]][0]
-        self.assertEqual((rr["actor"], rr["target"]), ("publisher-qa", "publication-director"))
-        self.assertEqual(data["agents"]["business/publication-director"]["currentTask"]["id"], "t_qa")
+        self.assertEqual((rr["actor"], rr["target"]), ("relecteur", "redaction"))
+        self.assertEqual(data["agents"]["business/redaction"]["currentTask"]["id"], "t_qa")
         self.assertNotIn("PRIVÉ", json.dumps(data, ensure_ascii=False))
         # Tâche ensuite terminée (hors des tâches en cours) : le fil garde le bon auteur de la demande de relecture.
         conn = sqlite3.connect(os.path.join(b, "kanban.db"))
@@ -130,7 +131,7 @@ class TestActivite(V3Base):
         self.d.cache.invalidate("activity")
         data = self.ok("activity_now")
         rr = [f for f in data["feed"] if f["kind"] == "review_requested" and "Readback" in f["text"]][0]
-        self.assertEqual((rr["actor"], rr["target"]), ("publisher-qa", "publication-director"))
+        self.assertEqual((rr["actor"], rr["target"]), ("relecteur", "redaction"))
 
     def test_vue_temps_reel(self):
         data = self.ok("activity_now")
@@ -145,7 +146,7 @@ class TestActivite(V3Base):
         self.assertEqual(r["currentTask"]["id"], "t_live")
         self.assertLessEqual(len(r["currentTask"]["title"]), 121)
         self.assertNotIn("zzz", json.dumps(data))
-        self.assertEqual(ag["business/publication-director"]["state"], "idle")
+        self.assertEqual(ag["business/redaction"]["state"], "idle")
         self.assertEqual(ag["business/sleepy"]["state"], "sleeping")
         self.assertEqual(ag["business/casse"]["state"], "unknown")
         self.assertEqual(ag["business/default"], {"state": "idle", "since": None, "activeSessions": 0,
@@ -154,13 +155,13 @@ class TestActivite(V3Base):
         links = {l["id"]: l for l in data["links"]}
         live = links["kanban:business:t_live"]
         self.assertEqual((live["from"], live["to"], live["kind"], live["status"], live["live"]),
-                         ("business/publication-director", "business/researcher", "kanban", "running", True))
+                         ("business/redaction", "business/researcher", "kanban", "running", True))
         self.assertFalse(links["kanban:business:t_review"]["live"])
         self.assertNotIn("kanban:business:t_done", links)
         self.assertEqual((links["delegate:r-sub"]["from"], links["delegate:r-sub"]["to"]),
                          ("business/researcher", "business/researcher"))
         self.assertEqual((links["delegate:c-sub"]["from"], links["delegate:c-sub"]["to"]),
-                         ("business/researcher", "business/creative-studio"))
+                         ("business/researcher", "business/studio"))
         self.assertEqual((links["peer:s-api"]["from"], links["peer:s-api"]["to"]), ("admin/pilote", "business/seo-geo"))
         self.assertTrue(all(set(l) == {"id", "from", "to", "kind", "title", "status", "since", "live"}
                             for l in data["links"]))
@@ -168,9 +169,9 @@ class TestActivite(V3Base):
         self.assertNotIn("heartbeat", kinds)
         self.assertIn("cron", kinds)
         com = [f for f in data["feed"] if f["kind"] == "commented"][0]
-        self.assertEqual((com["actor"], com["target"], com["cell"]), ("publication-director", "researcher", "business"))
+        self.assertEqual((com["actor"], com["target"], com["cell"]), ("redaction", "researcher", "business"))
         rr = [f for f in data["feed"] if f["kind"] == "review_requested"][0]
-        self.assertEqual((rr["actor"], rr["target"]), ("aait-social", "publication-director"))
+        self.assertEqual((rr["actor"], rr["target"]), ("reseaux", "redaction"))
         self.assertTrue(all(set(f) == {"ts", "cell", "actor", "target", "kind", "text"} for f in data["feed"]))
         self.assertEqual([f["ts"] for f in data["feed"]], sorted((f["ts"] for f in data["feed"]), reverse=True))
         dump = json.dumps(data, ensure_ascii=False)
@@ -214,12 +215,12 @@ class TestFsWriteLimite(V3Base):
         self.cfg["fs"]["max_write_bytes"] = 10
         r = self.err("fs_write_text", {"zone": "business", "path": "a.txt", "content": "x" * 11}, "too_large_use_upload")
         self.assertIn("fs_upload", r["message"])
+
+    def test_texte_de_plus_de_64_ko(self):
+        """L'aperçu annonce ces fichiers modifiables : l'enregistrement doit passer aussi."""
         big = json.dumps({"op": "fs_write_text", "args": {"zone": "business", "path": "a.txt", "content": "y" * 70000}})
-        self.assertEqual(json.loads(self.d.handle_raw(big.encode()))["error"], "too_large_use_upload")
-        with self.assertRaises(h.RequestTooLarge) as ctx:
-            import io
-            h.read_request_line(io.BytesIO(big.encode() + b"\n"), 65536, 12 << 20)
-        self.assertTrue(h._WRITE_TEXT_OP_RE.search(ctx.exception.head))
+        self.assertEqual(h.read_request_line(io.BytesIO(big.encode() + b"\n"), 65536, 12 << 20), big.encode())
+        self.assertTrue(json.loads(self.d.handle_raw(big.encode()))["ok"])
 
     @unittest.skipUnless(hasattr(socket, "AF_UNIX"), "AF_UNIX indisponible")
     def test_par_le_socket(self):
@@ -232,7 +233,7 @@ class TestFsWriteLimite(V3Base):
                 s.sendall(json.dumps({"op": "fs_write_text", "args": {"zone": "business", "path": "a",
                                                                       "content": "z" * 70000}}).encode() + b"\n")
                 f = s.makefile("rb")
-                self.assertEqual(json.loads(f.readline())["error"], "too_large_use_upload")
+                self.assertTrue(json.loads(f.readline())["ok"])
                 f.close()
         finally:
             server.shutdown()

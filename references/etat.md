@@ -25,7 +25,7 @@ Fichier dans le dossier où la personne lance son agent (Claude Code ou Codex), 
 | `target.mode` | `ssh` (l'agent tourne sur l'ordinateur, le serveur est joint par SSH) ou `local` (l'agent tourne sur le serveur) |
 | `target.host` | alias de `~/.ssh/config` ou `utilisateur@adresse` ; vide en mode `local` |
 | `target.user_is_root` | `true` si la connexion se fait en root |
-| `target.sudo` | `root`, `nopasswd` (sudo sans mot de passe) ou `temporaire` (droit ajouté pour l'installation, retiré en phase 7) |
+| `target.sudo` | `root`, `nopasswd` (sudo sans mot de passe) ou `temporaire` (droit ajouté pour l'installation, retiré en phase 7) ou `retire` (droit temporaire retiré : le redonner par la phase 1, étape 3, avant de relancer le kit) |
 | `phase` | prochaine phase à faire (1 à 8) |
 | `done` | phases terminées : `analyse`, `cellules`, `organisation`, `deploiement`, `securite`, `paperclip`, `verification`, `cockpit` |
 | `analysis` | résumé de l'analyse (RAM, disque, Hostinger, Traefik, Hermes et Paperclip existants) |

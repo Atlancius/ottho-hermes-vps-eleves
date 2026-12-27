@@ -219,7 +219,7 @@ export function StorageView() {
             <div className="card stack">
               <div className="row-between">
                 <Eyebrow as="h3">Disque du serveur</Eyebrow>
-                <span className="mono small">{pct !== null ? `${pct} %` : "—"}</span>
+                <span className="mono small">{pct !== null ? `${pct} %` : "?"}</span>
               </div>
               <div className="gauge-track" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct ?? 0} aria-label="Occupation du disque">
                 <div className={`gauge-bar ${tone}`} style={{ width: `${pct ?? 0}%` }} />

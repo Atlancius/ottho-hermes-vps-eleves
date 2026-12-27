@@ -33,8 +33,11 @@ NEEDS_AGENT_BUS="$(plan_get d.needs_agent_bus)"
 if [ "$NEEDS_AGENT_BUS" = true ]; then
   docker network inspect "$(plan_get network.agent_bus_name)" >/dev/null 2>&1 || fail "Réseau agent-bus absent : relance « ottho-hermes prepare »."
 fi
-[ -f "$OH_SHARED_DIR/hooks/team_perimeter.py" ] && [ -f "$OH_SHARED_DIR/hooks/ottho_env_set.py" ] \
-  || fail "Outils partagés absents : relance « ottho-hermes prepare »."
+[ -d "$OH_SHARED_DIR/hooks" ] || fail "Outils partagés absents : relance « ottho-hermes prepare »."
+# Hook et outils repris du kit à chaque déploiement : après une mise à jour du kit, aucun agent ne garde l'ancien.
+for f in team_perimeter.py ottho_env_set.py; do
+  write_file "$OH_SHARED_DIR/hooks/$f" 755 root:root <"$OH_KIT/templates/hooks/$f"
+done
 
 # json_get <fichier> <clé> : lit une clé de premier niveau d'un JSON d'état.
 json_get() { python3 -c 'import json,sys; d=json.load(open(sys.argv[1])) if __import__("os").path.exists(sys.argv[1]) else {}; print(d.get(sys.argv[2],""))' "$1" "$2"; }
@@ -51,6 +54,14 @@ os.replace(tmp, path)
 PY
 }
 sha_of() { sha256sum | cut -d' ' -f1; }
+
+mapfile -t CELLS < <(plan_get cells | python3 -c 'import json,sys; [print(c["id"]) for c in json.load(sys.stdin)]')
+if [ -n "$ONLY" ]; then
+  [[ " ${CELLS[*]} " == *" $ONLY "* ]] || fail "Cellule inconnue dans le plan : $ONLY (cellules du plan : ${CELLS[*]})."
+fi
+# uid et adresse de chaque cellule : fixés au premier déploiement, relus ensuite. Une cellule ajoutée, retirée ou
+# déplacée dans le plan ne change donc jamais ceux des autres.
+"${PLANPY[@]}" cells-register "$OH_PLAN" || fail "Registre des cellules impossible à écrire ($STATE/cells.json)."
 
 # ---------------------------------------------------------------- image
 step "Image des cellules"
@@ -93,7 +104,9 @@ apply_config() {
 import json, sys
 guard, profile, role, provider, model, hook = sys.argv[1:7]
 g = json.load(open(guard))
-spec = {"deny": g["deny"], "smart_policy": g["smart_policy"].get(role, g["smart_policy"]["root"])}
+policy = g["smart_policy"]
+spec = {"deny": g["deny"], "deny_retired": g.get("deny_retired", []),
+        "smart_policy": policy.get(role, policy["root"]) + "\n" + policy["commun"]}
 if profile == "--root":
     spec.update({"root": True, "multiplex": True})
 else:
@@ -107,7 +120,6 @@ PY
 }
 
 # ---------------------------------------------------------------- cellules
-mapfile -t CELLS < <(plan_get cells | python3 -c 'import json,sys; [print(c["id"]) for c in json.load(sys.stdin)]')
 ORG_YAML="$("${PLANPY[@]}" org-yaml "$OH_PLAN")"
 
 for cell in "${CELLS[@]}"; do
@@ -183,13 +195,16 @@ import json,sys
 a=[x for x in json.load(sys.stdin) if x["id"]==sys.argv[1]][0]
 m=(a.get("mission") or a["name"]).strip().replace("\n"," ")
 print(m[:240])' "$aid")"
+    created=0
     if [ ! -d "$dir/data/profiles/$profile" ]; then
+      created=1
       hermes_in "$cell" profile create "$profile" --no-alias --description "$desc" >/dev/null
       ok "Profil $profile créé"
     fi
     apply_config "$cell" "$profile" "$role" "$provider" "$model"
 
-    # SOUL.md : réécrit seulement s'il n'a pas été modifié à la main depuis le dernier déploiement.
+    # SOUL.md : réécrit seulement s'il n'a pas été modifié à la main depuis le dernier déploiement (un profil neuf
+    # reçoit toujours le sien, même si un agent du même nom a déjà existé).
     soulf="$dir/data/profiles/$profile/SOUL.md"
     want="$("${PLANPY[@]}" soul "$OH_PLAN" "$aid" "$OH_KIT/templates/souls")"
     want_sha="$(printf '%s' "$want" | sha_of)"
@@ -197,7 +212,7 @@ print(m[:240])' "$aid")"
     cur_sha="$( [ -f "$soulf" ] && sha_of <"$soulf" || echo none)"
     if [ "$cur_sha" = "$want_sha" ]; then
       :
-    elif [ "$FORCE_SOULS" -eq 1 ] || [ -z "$last_sha" ] || [ "$cur_sha" = "$last_sha" ]; then
+    elif [ "$FORCE_SOULS" -eq 1 ] || [ "$created" -eq 1 ] || [ -z "$last_sha" ] || [ "$cur_sha" = "$last_sha" ]; then
       [ -f "$soulf" ] && backup_path "$soulf"
       printf '%s' "$want" | docker exec -i -u hermes "hermes-$cell" sh -c "cat > /opt/data/profiles/$profile/SOUL.md"
       json_set "$STATE/souls.json" "$cell/$profile" "$want_sha"
@@ -311,6 +326,21 @@ if [ -f "$ccells" ] && docker inspect cockpit-gateway >/dev/null 2>&1; then
     warn "Les cellules du plan ont changé : relance « ottho-hermes cockpit » pour raccorder le cockpit."
   fi
   unset new_cells
+fi
+
+# ---------------------------------------------------------------- présents sur le serveur, absents du plan
+# Signalés seulement : une mise à l'écart est toujours une commande explicite (ottho-hermes retire).
+mapfile -t UNPLANNED < <("${PLANPY[@]}" unplanned "$OH_PLAN")
+if [ "${#UNPLANNED[@]}" -gt 0 ]; then
+  step "Hors plan"
+  for line in "${UNPLANNED[@]}"; do
+    read -r kind id cell <<<"$line"
+    if [ "$kind" = cellule ]; then
+      warn "Cellule $id présente sur le serveur mais absente du plan : elle reste en place. Pour la mettre à l'écart : sudo ottho-hermes retire cellule $id"
+    else
+      warn "Agent $id (cellule $cell) présent sur le serveur mais absent du plan : il reste servi par sa cellule. Garde-le en l'ajoutant au plan, ou mets-le à l'écart : sudo ottho-hermes retire agent $id"
+    fi
+  done
 fi
 
 step "Déploiement terminé"

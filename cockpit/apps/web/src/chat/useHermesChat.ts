@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { readAsk, type ChatAsk } from "./asks";
 
 // Chat en direct avec un agent Hermes, par le canal JSON-RPC natif de sa cellule (`/api/ws`), relayé et filtré
 // par le serveur du cockpit (`/api/chat/ws`). Même protocole que l'interface de chat officielle de Hermes :
@@ -8,10 +9,6 @@ export type ChatItem =
   | { kind: "user"; key: string; text: string; ts: number; queued?: boolean }
   | { kind: "agent"; key: string; text: string; ts: number; streaming: boolean; error?: string; interrupted?: boolean }
   | { kind: "tool"; key: string; name: string; label: string; running: boolean; summary?: string; durationS?: number };
-
-export type ChatAsk =
-  | { kind: "approval"; id: string; command: string; description: string; choices: string[] }
-  | { kind: "clarify"; id: string; questions: Array<{ qid: string; question: string; choices: string[] }> };
 
 export type ChatLink = "connecting" | "open" | "reconnecting" | "closed";
 
@@ -122,13 +119,8 @@ export function useHermesChat({ agentId, session, initialPrompt, onStored }: { a
     let ping: number | undefined;
 
     const onAsk = (id: string, method: string, p: Record<string, unknown>) => {
-      if (method === "approval") {
-        const choices = Array.isArray(p.choices) ? (p.choices as string[]).filter((c) => c !== "always") : ["once", "deny"];
-        setAsks((a) => [...a.filter((x) => x.id !== id), { kind: "approval", id, command: String(p.command ?? ""), description: String(p.description ?? ""), choices }]);
-      } else if (method === "clarify") {
-        const qs = Array.isArray(p.questions) ? (p.questions as Array<Record<string, unknown>>) : [];
-        setAsks((a) => [...a.filter((x) => x.id !== id), { kind: "clarify", id, questions: qs.map((q) => ({ qid: String(q.qid ?? ""), question: String(q.question ?? ""), choices: Array.isArray(q.choices) ? (q.choices as string[]) : [] })) }]);
-      }
+      const ask = readAsk(id, method, p);
+      if (ask) setAsks((a) => [...a.filter((x) => x.id !== id), ask]);
     };
 
     const onEvent = (type: string, p: Record<string, unknown>) => {

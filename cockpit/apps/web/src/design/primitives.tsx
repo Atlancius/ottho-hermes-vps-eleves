@@ -8,7 +8,7 @@ import type { AgentState, State } from "../types";
 import { cellLabel, cellStyle } from "../cells";
 import { AGENT_STATE_LABEL, ago, cx, STATE_LABEL } from "../util";
 import { PixelLine } from "../components/PixelRobot";
-import { IconClose, IconExternal } from "../components/icons";
+import { IconClose } from "../components/icons";
 import { KitImg, type KitRobot } from "./kit";
 
 // ---------------------------------------------------------------------------
@@ -19,7 +19,6 @@ import { KitImg, type KitRobot } from "./kit";
 export function Dot({ state, pulse, label }: { state: State; pulse?: boolean; label?: string }) {
   return <span className={cx("dot", `dot-${state}`, pulse && "dot-pulse")} role="img" aria-label={label ?? STATE_LABEL[state]} />;
 }
-export const StatusDot = Dot;
 
 /** Pastille d'état d'agent (mêmes teintes que le QG). */
 export function AgentDot({ state, label }: { state: AgentState; label?: string }) {
@@ -55,7 +54,6 @@ export function CellChip({ cell, color }: { cell?: string | null; color?: string
     </span>
   );
 }
-export const Chip = CellChip;
 
 export function Badge({ children, tone = "neutral" }: { children: ReactNode; tone?: "neutral" | State | "brass" }) {
   return <span className={cx("badge", `badge-${tone}`)}>{children}</span>;
@@ -201,34 +199,28 @@ export function Unavailable({ what, native }: { what: string; native?: { label: 
   );
 }
 
-export function ExternalLink({ href, children }: { href: string; children: ReactNode }) {
-  return (
-    <a className="btn btn-ghost btn-sm" href={href} target="_blank" rel="noopener noreferrer">
-      {children}
-      <IconExternal size={14} />
-      <span className="sr-only">(nouvel onglet)</span>
-    </a>
-  );
-}
-
 // ---------------------------------------------------------------------------
 // Modale, panneau, confirmation
 // ---------------------------------------------------------------------------
 
-/** Modale accessible basée sur <dialog> (piège de focus et Échap natifs). `sheet` : panneau latéral. */
-export function Modal({ open, onClose, title, children, footer, wide, sheet }: { open: boolean; onClose: () => void; title: string; children: ReactNode; footer?: ReactNode; wide?: boolean; sheet?: boolean }) {
+/** Modale accessible basée sur <dialog> (piège de focus et Échap natifs). */
+export function Modal({ open, onClose, title, children, footer, wide }: { open: boolean; onClose: () => void; title: string; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
-    if (open && !d.open) d.showModal();
+    if (open && !d.open) {
+      d.showModal();
+      // showModal donne le focus au bouton Fermer (autoFocus de React est déjà passé) : le rendre au champ à remplir.
+      d.querySelector<HTMLInputElement>(".modal-body input:not([type=checkbox], [type=radio], [type=file])")?.focus();
+    }
     if (!open && d.open) d.close();
   }, [open]);
   return (
     <dialog
       ref={ref}
-      className={cx("modal", wide && "modal-wide", sheet && "sheet")}
+      className={cx("modal", wide && "modal-wide")}
       aria-labelledby={titleId}
       onCancel={(e) => {
         e.preventDefault();
@@ -254,10 +246,6 @@ export function Modal({ open, onClose, title, children, footer, wide, sheet }: {
       )}
     </dialog>
   );
-}
-
-export function Sheet(props: { open: boolean; onClose: () => void; title: string; children: ReactNode; footer?: ReactNode }) {
-  return <Modal {...props} sheet />;
 }
 
 /**
@@ -407,7 +395,7 @@ export function Gauge({ label, value, max = 100, unit = "%", warn = 75, danger =
     <div className="gauge">
       <div className="gauge-head">
         <span className="eyebrow">{label}</span>
-        <span className={cx("gauge-val", `tone-${tone}`)}>{known ? `${(value as number).toLocaleString("fr-FR", { maximumFractionDigits: 1 })}${unit ? ` ${unit}` : ""}` : "—"}</span>
+        <span className={cx("gauge-val", `tone-${tone}`)}>{known ? `${(value as number).toLocaleString("fr-FR", { maximumFractionDigits: 1 })}${unit ? ` ${unit}` : ""}` : "?"}</span>
       </div>
       <div className="gauge-track" role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={max} aria-valuenow={known ? (value as number) : undefined} aria-valuetext={known ? undefined : "inconnu"}>
         <div className={cx("gauge-bar", `tone-${tone}`)} style={{ width: `${pct}%` }} />

@@ -1,5 +1,5 @@
 """Tests v5 de cockpit-hostd (édition apprenant) : cellules dynamiques, fonctions activables (`features`),
-opération `capabilities`, opérations des autres éditions, configurations d'exemple."""
+opération `capabilities`, configurations d'exemple."""
 
 import contextlib
 import io
@@ -156,28 +156,20 @@ class TestFonctions(ApprenantBase):
         self.assertEqual((entry["ok"], entry["error"]), (False, "disabled"))
 
     def test_activation_partielle(self):
-        self.make(features=["storage", "sas", "console"])
+        self.make(features=["storage"])
         self.err("fs_list", {"zone": "x"}, "disabled")
         r = self.err("notify", {"text": "x"}, "disabled")
         self.assertEqual(r["message"], "fonction désactivée sur ce serveur : notify")
-        self.assertEqual(self.ok("capabilities")["features"], ["console", "sas", "storage"])
-        self.err("sas_list", None, "disabled")  # un nom de fonction n'active pas une opération retirée
+        self.assertEqual(self.ok("capabilities")["features"], ["storage"])
 
-    def test_operations_d_autres_editions(self):
-        self.assertEqual(len(h.LEGACY_OPS), 24)
-        self.assertTrue(h.LEGACY_OPS.isdisjoint(self.d.ops))
-        for op in sorted(h.LEGACY_OPS):
-            r = self.call(op, {"n'importe": "quoi"})
-            self.assertEqual(r, {"ok": False, "error": "disabled", "request_id": "req-1",
-                                 "message": "fonction non disponible dans cette édition"}, op)
-        self.assertEqual(self.call("publication_inconnue")["error"], "unknown_op")
+    def test_operation_inconnue(self):
         self.assertEqual(self.call("rm_rf")["error"], "unknown_op")
 
     def test_catalogue(self):
         self.assertEqual(set(self.d.ops), {
             "capabilities", "health", "containers", "services", "logs", "container_action", "org_read", "org_write",
             "notify", "fs_zones", "fs_list", "fs_read", "fs_write_text", "fs_mkdir", "fs_rename", "fs_move",
-            "fs_upload", "fs_trash", "trash_list", "trash_restore", "trash_empty", "storage", "cleanup_preview",
+            "fs_upload", "fs_download", "fs_trash", "trash_list", "trash_restore", "trash_empty", "storage", "cleanup_preview",
             "cleanup_run", "profile_backup", "profile_set_bot_token", "profile_sleep", "activity_now"})
         self.assertTrue(set(h.OP_FEATURE) <= set(self.d.ops))
         self.assertTrue(set(h.OP_FEATURE.values()) <= set(h.FEATURES))
@@ -188,7 +180,6 @@ class TestFonctions(ApprenantBase):
                      {"paths": {"telegram_env": "relatif.env"}}, {"paths": {"backups_dir": None}}):
             with self.assertRaises(h.ConfigError, msg=over):
                 h.validate_config(merged(over))
-        self.assertEqual(len(h.FEATURES), 10)
         h.validate_config(merged({"features": list(h.FEATURES)}))
 
 

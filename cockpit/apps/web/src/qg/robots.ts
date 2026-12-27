@@ -1,5 +1,5 @@
 // Robots du QG, construits en géométrie procédurale d'après le kit (apps/web/public/kit) :
-// grande tête (40–50 % de la hauteur), corps compact, deux ailettes de messager latérales.
+// grande tête (40 à 50 % de la hauteur), corps compact, deux ailettes de messager latérales.
 //
 // Soft 3D (agents Hermes) : coque satinée, écran facial anthracite, yeux aqua émissifs, accents or champagne.
 //   S01 tête ronde légèrement aplatie = maître (cercle de poitrine et ailettes en or champagne),
@@ -36,7 +36,6 @@ import { indicatorTexture, softFaceTextures } from "./textures";
 export const ROBOT_HEIGHT = 1.36;
 /** Les robots sont assis à leur poste : assise à 0,30, le corps est relevé d'autant. */
 export const SEAT_LIFT = 0.1;
-export const SEAT_HEIGHT = 0.3;
 
 export type RobotRig = {
   id: string;

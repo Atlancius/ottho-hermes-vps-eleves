@@ -31,7 +31,7 @@ Maître (bot) ── cellule direction
 └── Contenu (bot) ── cellule equipes
 ```
 
-Pour chaque agent : `name`, `profile` (minuscules et chiffres seulement), rôle, cellule, bot oui/non, **mission** en 1 à 3 phrases concrètes. Fais-la valider ou corriger, agent par agent si besoin. Respecte : un seul maître ; un équipier dans la cellule de son cadre ; profils uniques par cellule ; jamais `default`.
+Pour chaque agent : `name`, `profile` (minuscules et chiffres seulement), rôle, cellule, bot oui/non, **mission** en 1 à 3 phrases concrètes. Fais-la valider ou corriger, agent par agent si besoin. Respecte : un seul maître ; un équipier dans la cellule de son cadre ; un nom de profil unique sur tout le serveur, même entre deux cellules ; jamais `default`.
 
 Placement et sécurité (explique-le en une phrase) : les agents d'une même cellule peuvent lire les secrets les uns des autres s'ils sont piégés par un contenu. Un agent qui lit des pages web, des mails ou des documents reçus va donc dans une autre cellule que le maître ; les agents personnels ont leur propre cellule. Sur un VPS de 4 Go (une seule cellule), dis-le clairement et propose de limiter les outils web aux cadres qui en ont besoin.
 
@@ -42,6 +42,7 @@ Agents personnels hors hiérarchie : rôle `perso`, cellule `perso` de préfére
 1. Demande quel fournisseur elle a (ou veut) : OpenRouter, Anthropic, OpenAI, abonnement ChatGPT (`openai-codex`), DeepSeek, Hostinger AI Router (image Hostinger seulement).
 2. **Vérifie en ligne** la liste à jour des modèles et leurs prix chez ce fournisseur (page de [modeles.md](../../references/modeles.md)). Jamais d'identifiant de mémoire.
 3. Propose un modèle par rôle (maître : le plus fiable ; cadres : intermédiaire ; équipiers : économique), avec l'ordre de grandeur du coût. Elle choisit.
+4. **Préviens-la avant un modèle très économique** : le modèle d'un agent relit aussi ses propres commandes à risque, et certains petits modèles en approuvent de dangereuses. Pour un agent qui lance des commandes ou lit des contenus extérieurs (web, mails, documents), propose un modèle de gamme intermédiaire, ou un relecteur séparé et plus fiable : chiffres et réglages dans [modeles.md](../../references/modeles.md), « Le modèle relit aussi les commandes à risque ». Note son choix dans `choices.models`.
 
 ## 4. Écrire et valider le plan
 
@@ -57,7 +58,7 @@ bash .ottho-hermes/vps plan validate
 bash .ottho-hermes/vps plan org-yaml
 ```
 
-(`python` au lieu de `python3` sous Windows si besoin.) Corrige jusqu'à `ok`. Montre l'organigramme généré et, pour le maître, un extrait du SOUL : `bash .ottho-hermes/vps plan soul <id_maître>`.
+Corrige jusqu'à `ok`. Montre l'organigramme généré et, pour le maître, un extrait du SOUL : `bash .ottho-hermes/vps plan soul <id_maître>`.
 
 ## 5. Liste des bots à créer
 

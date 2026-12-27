@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { CellId } from "./config";
 import { clientIp, requireFreshTotp, type SessionInfo } from "./auth";
 import { cellApi, knownCell } from "./cells";
+import { sessionAlive } from "./channels";
 import { audit } from "./db";
 import { hostd, hostdCached, invalidate } from "./hostd";
 
@@ -77,13 +78,14 @@ export function registerL6Routes(app: Hono, findAgent: FindAgent) {
     const r = await hostd<Record<string, unknown>>(op, args, 120_000);
     invalidate("trash_list", "storage", "cleanup_preview");
     audit(actorOf(c), op, `${String(args.zone ?? "")}:${String(args.path ?? args.from ?? args.name ?? "")}`.slice(0, 300), r.ok ? "ok" : r.error, clientIp(c));
-    return r.ok ? c.json(r.data ?? { ok: true }) : c.json({ error: r.error, message: r.message ?? "Refusé." }, r.error === "conflict" ? 409 : 403);
+    return r.ok ? c.json(r.data ?? { ok: true }) : c.json({ error: r.error, message: r.message ?? "Refusé." }, r.error === "conflict" || r.error === "exists" ? 409 : r.error === "unreachable" || r.error === "timeout" ? 503 : 403);
   }
   const body = async (c: Context) => c.req.json().catch(() => null);
 
   app.put("/api/files/text", async (c) => {
-    const b = z.object({ zone: Zone, path: RelPath, content: z.string().max(5_000_000), expectedSha256: z.string().optional() }).safeParse(await body(c));
-    return b.success ? fsWrite(c, "fs_write_text", { zone: b.data.zone, path: b.data.path, content: b.data.content, expected_sha256: b.data.expectedSha256 }) : c.json({ error: "invalid" }, 400);
+    // `create` : fichier neuf, jamais écrasé. Sinon l'empreinte lue à l'ouverture est exigée par cockpit-hostd.
+    const b = z.object({ zone: Zone, path: RelPath, content: z.string().max(5_000_000), expectedSha256: z.string().optional(), create: z.literal(true).optional() }).safeParse(await body(c));
+    return b.success ? fsWrite(c, "fs_write_text", { zone: b.data.zone, path: b.data.path, content: b.data.content, expected_sha256: b.data.expectedSha256, create: b.data.create }) : c.json({ error: "invalid" }, 400);
   });
   app.post("/api/files/mkdir", async (c) => {
     const b = z.object({ zone: Zone, path: RelPath }).safeParse(await body(c));
@@ -110,13 +112,51 @@ export function registerL6Routes(app: Hono, findAgent: FindAgent) {
     if (buf.byteLength > 8 * 1024 * 1024) return c.json({ error: "too_large", message: "Morceau > 8 Mo." }, 413);
     return fsWrite(c, "fs_upload", { zone: zone.data, path: path.data, offset, data_b64: Buffer.from(buf).toString("base64"), final: c.req.query("final") === "1" });
   });
+
+  // Téléchargement : contenu exact, lu par morceaux de 1 Mo (mémoire bornée des deux côtés). cockpit-hostd contrôle
+  // tout le fichier au premier appel et refuse s'il contient un secret. L'interface appelle d'abord /prepare pour
+  // afficher un refus, puis ouvre l'adresse de téléchargement avec l'`id` reçu.
+  type Piece = { id: string; name: string; size: number; mime: string; data_b64: string; final: boolean };
+  const firstPiece = async (c: Context) => {
+    const q = z.object({ zone: Zone, path: RelPath, id: z.string().regex(/^[0-9a-f]{32}$/).optional() }).safeParse(c.req.query());
+    if (!q.success) return { fail: c.json({ error: "invalid", message: "Fichier invalide." }, 400) };
+    const r = await hostd<Piece>("fs_download", q.data, 115_000);
+    if (r.ok) return { args: q.data, piece: r.data };
+    audit(actorOf(c), "fs_download", `${q.data.zone}:${q.data.path}`.slice(0, 300), r.error, clientIp(c));
+    return { fail: c.json({ error: r.error, message: r.message ?? "Refusé." }, r.error === "unreachable" || r.error === "timeout" ? 503 : 403) };
+  };
+  app.get("/api/files/download/prepare", async (c) => {
+    const { fail, piece } = await firstPiece(c);
+    return fail ?? c.json({ id: piece.id, name: piece.name, size: piece.size });
+  });
   app.get("/api/files/download", async (c) => {
-    const r = await hostd<{ encoding: string; content: string; mime?: string; name?: string }>("fs_read", { zone: c.req.query("zone") ?? "", path: c.req.query("path") ?? "" }, 60_000);
-    if (!r.ok) return c.json({ error: r.error, message: r.message ?? "Refusé." }, 403);
-    const bytes = r.data.encoding === "base64" ? Buffer.from(r.data.content, "base64") : Buffer.from(r.data.content, "utf8");
-    const name = (r.data.name ?? (c.req.query("path") ?? "fichier").split("/").pop() ?? "fichier").replace(/[^\w.-]/g, "_");
-    audit(actorOf(c), "fs_download", `${c.req.query("zone")}:${c.req.query("path")}`, "ok", clientIp(c));
-    return new Response(bytes, { headers: { "Content-Type": r.data.mime ?? "application/octet-stream", "Content-Disposition": `attachment; filename="${name}"` } });
+    const { fail, args, piece } = await firstPiece(c);
+    if (fail) return fail;
+    const session = (c.get("session" as never) as SessionInfo).idHash;
+    let next: Piece | null = piece;
+    let sent = 0;
+    const stream = new ReadableStream<Uint8Array>({
+      async pull(ctl) {
+        if (!next) {
+          const r = sessionAlive(session) ? await hostd<Piece>("fs_download", { ...args, id: piece.id, offset: sent }, 60_000) : null;
+          // Erreur en route : la connexion est coupée avant la fin du transfert (pas de bloc final), et le navigateur
+          // signale un échec au lieu de garder un fichier tronqué.
+          if (!r?.ok) { ctl.error(new Error(`téléchargement interrompu (${r ? r.error : "session terminée"})`)); return; }
+          next = r.data;
+        }
+        const bytes = Buffer.from(next.data_b64, "base64");
+        sent += bytes.length;
+        if (bytes.length) ctl.enqueue(new Uint8Array(bytes));
+        if (next.final) ctl.close();
+        next = null;
+      },
+    }, { highWaterMark: 1 });
+    audit(actorOf(c), "fs_download", `${args.zone}:${args.path}`.slice(0, 300), "ok", clientIp(c));
+    const ascii = piece.name.replace(/[^\w.-]/g, "_");
+    return new Response(stream, { headers: {
+      "Content-Type": piece.mime, "Cache-Control": "no-store",
+      "Content-Disposition": `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(piece.name.toWellFormed()).replace(/['()*]/g, (x) => "%" + x.charCodeAt(0).toString(16).toUpperCase())}`,
+    } });
   });
 
   // ----- Corbeille et stockage -----

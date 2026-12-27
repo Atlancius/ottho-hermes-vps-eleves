@@ -3,7 +3,7 @@ import { post, put, toApiError, ApiError } from "../api";
 import { IconFile, IconFolder, IconLock, IconRefresh } from "../components/icons";
 import { ErrorNote, Loading, Modal } from "../components/ui";
 import { fmtDate, cx } from "../util";
-import { b64ToBytes, baseName, downloadUrl, fmtBytes, isTextual, joinPath, listDir, parentPath, readFile, textOf, writeError, type Entry, type FileContent, type Listing, type Zone } from "./fs";
+import { b64ToBytes, baseName, downloadFile, fmtBytes, isTextual, joinPath, listDir, parentPath, readFile, textOf, writeError, type Entry, type FileContent, type Listing, type Zone } from "./fs";
 import { DropZone, UploadList, useUploads } from "./Uploads";
 
 type Dialog =
@@ -56,6 +56,26 @@ export function PromptDialog({ open, title, label, initial = "", confirmLabel, b
   );
 }
 
+function DownloadButton({ zone, path, onError }: { zone: string; path: string; onError: (message: string | null) => void }) {
+  const [busy, setBusy] = useState(false);
+  const run = async () => {
+    setBusy(true);
+    onError(null);
+    try {
+      await downloadFile(zone, path);
+    } catch (e) {
+      onError(toApiError(e).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void run()}>
+      {busy ? "Vérification…" : "Télécharger"}
+    </button>
+  );
+}
+
 const validName = (n: string) => !!n && !n.includes("/") && !n.includes("\\") && n !== "." && n !== "..";
 
 export function FileBrowser({ zone, zones = [], rootPath = "/", initialPath, emptyText = "Dossier vide.", rootLabel }: { zone: Zone; zones?: Zone[]; rootPath?: string; initialPath?: string; emptyText?: string; rootLabel?: string }) {
@@ -68,7 +88,8 @@ export function FileBrowser({ zone, zones = [], rootPath = "/", initialPath, emp
   const [busy, setBusy] = useState(false);
   const [dialogError, setDialogError] = useState<string | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
-  const [viewing, setViewing] = useState<Entry | { path: string; name: string; isNew: true } | null>(null);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
+  const [viewing, setViewing] = useState<{ path: string; name: string } | null>(null);
 
   useEffect(() => {
     setPath(initialPath ?? rootPath);
@@ -90,6 +111,7 @@ export function FileBrowser({ zone, zones = [], rootPath = "/", initialPath, emp
 
   useEffect(() => {
     setSelected(new Set());
+    setDownloadError(null);
     void load();
   }, [load]);
 
@@ -187,14 +209,14 @@ export function FileBrowser({ zone, zones = [], rootPath = "/", initialPath, emp
         </div>
       )}
 
+      {downloadError && <ErrorNote error={downloadError} compact />}
+
       {sel.length > 0 && (
         <div className="fb-selbar card" role="toolbar" aria-label="Actions sur la sélection">
           <span className="small">{sel.length} sélectionné(s)</span>
           <div className="btn-row">
             {sel.length === 1 && !sel[0].dir && (
-              <a className="btn btn-ghost btn-sm" href={downloadUrl(zone.id, sel[0].path)} download={sel[0].name}>
-                Télécharger
-              </a>
+              <DownloadButton zone={zone.id} path={sel[0].path} onError={setDownloadError} />
             )}
             {canWrite && sel.length === 1 && (
               <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setDialogError(null); setDialog({ kind: "rename", entry: sel[0] }); }}>
@@ -242,7 +264,7 @@ export function FileBrowser({ zone, zones = [], rootPath = "/", initialPath, emp
                   <span className="break">{e.name}</span>
                   {e.dir && <span className="sr-only">(dossier)</span>}
                 </button>
-                <span className="fb-meta muted small mono">{e.dir ? "—" : fmtBytes(e.size)}</span>
+                <span className="fb-meta muted small mono">{e.dir ? "" : fmtBytes(e.size)}</span>
                 <span className="fb-meta fb-date muted small">{e.mtime ? fmtDate(e.mtime) : ""}</span>
               </li>
             ))}
@@ -268,13 +290,17 @@ export function FileBrowser({ zone, zones = [], rootPath = "/", initialPath, emp
         label={`Nom du fichier dans ${path}`}
         initial="note.md"
         confirmLabel="Créer et ouvrir"
+        busy={busy}
+        error={dialogError}
         onClose={() => setDialog(null)}
         onSubmit={(n) => {
           if (!validName(n)) return setDialogError("Nom invalide (pas de « / »).");
-          setDialog(null);
-          setViewing({ path: joinPath(path, n), name: n, isNew: true });
+          const file = { path: joinPath(path, n), name: n };
+          void run(async () => {
+            await put("/api/files/text", { zone: zone.id, path: file.path, content: "", create: true });
+            setViewing(file);
+          }, `Fichier « ${n} » créé.`);
         }}
-        error={dialogError}
       />
       <PromptDialog
         open={dialog?.kind === "rename"}
@@ -349,7 +375,6 @@ export function FileBrowser({ zone, zones = [], rootPath = "/", initialPath, emp
           zone={zone}
           path={viewing.path}
           name={viewing.name}
-          isNew={"isNew" in viewing}
           canWrite={canWrite}
           onClose={() => setViewing(null)}
           onSaved={() => void load()}
@@ -416,7 +441,7 @@ function MoveDialog({ open, entries, zone, zones, currentPath, busy, error, onCl
 }
 
 /** Aperçu (image, vidéo, PDF, texte) et éditeur de texte avec détection de conflit. */
-export function FileViewer({ zone, path, name, isNew, canWrite, onClose, onSaved }: { zone: Zone; path: string; name: string; isNew?: boolean; canWrite: boolean; onClose: () => void; onSaved?: () => void }) {
+function FileViewer({ zone, path, name, canWrite, onClose, onSaved }: { zone: Zone; path: string; name: string; canWrite: boolean; onClose: () => void; onSaved?: () => void }) {
   const [file, setFile] = useState<FileContent | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [text, setText] = useState("");
@@ -425,6 +450,7 @@ export function FileViewer({ zone, path, name, isNew, canWrite, onClose, onSaved
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [conflict, setConflict] = useState(false);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const editorId = useId();
 
@@ -432,12 +458,6 @@ export function FileViewer({ zone, path, name, isNew, canWrite, onClose, onSaved
     setError(null);
     setConflict(false);
     setSaveError(null);
-    if (isNew) {
-      setFile({ name, path, mime: "text/plain", encoding: "utf8", content: "", size: 0, sha256: null, truncated: false });
-      setText("");
-      setSha(null);
-      return;
-    }
     try {
       const f = await readFile(zone.id, path);
       setFile(f);
@@ -446,7 +466,7 @@ export function FileViewer({ zone, path, name, isNew, canWrite, onClose, onSaved
     } catch (e) {
       setError(toApiError(e).message);
     }
-  }, [zone.id, path, name, isNew]);
+  }, [zone.id, path]);
 
   useEffect(() => {
     void load();
@@ -461,7 +481,7 @@ export function FileViewer({ zone, path, name, isNew, canWrite, onClose, onSaved
     return () => URL.revokeObjectURL(u);
   }, [file]);
 
-  const editable = !!file && isTextual(file) && !file.truncated && canWrite;
+  const editable = !!file && isTextual(file) && !file.truncated && !file.masked && canWrite;
   const dirty = !!file && text !== textOf(file);
 
   const save = async () => {
@@ -497,12 +517,9 @@ export function FileViewer({ zone, path, name, isNew, canWrite, onClose, onSaved
           <span className="mono small muted break">
             {zone.label} · {path}
           </span>
-          {file && !isNew && (
-            <a className="btn btn-ghost btn-sm" href={downloadUrl(zone.id, path)} download={file.name}>
-              Télécharger
-            </a>
-          )}
+          {file && !file.masked && <DownloadButton zone={zone.id} path={path} onError={setDownloadError} />}
         </div>
+        {downloadError && <ErrorNote error={downloadError} compact />}
         {error && <ErrorNote error={error} onRetry={() => void load()} compact />}
         {!file && !error && <Loading />}
         {file && file.mime.startsWith("image/") && file.encoding === "base64" && <img className="preview-img" src={`data:${file.mime};base64,${file.content}`} alt={`Aperçu de ${file.name}`} />}
@@ -511,6 +528,7 @@ export function FileViewer({ zone, path, name, isNew, canWrite, onClose, onSaved
         {file && blobUrl && /pdf$/.test(file.mime) && <iframe className="preview-pdf" src={blobUrl} title={`PDF ${file.name}`} />}
         {file && isTextual(file) && (
           <>
+            {file.masked && <p className="note note-compact">Ce fichier contient un secret : il est masqué ici, et ne se modifie ni ne se télécharge depuis le cockpit. Ouvre-le en SSH.</p>}
             {file.truncated && <p className="muted small">Fichier tronqué à l'aperçu : édition désactivée, télécharge-le pour le lire en entier.</p>}
             <label htmlFor={editorId} className="sr-only">
               Contenu de {file.name}
@@ -545,7 +563,7 @@ export function FileViewer({ zone, path, name, isNew, canWrite, onClose, onSaved
             <span className="muted small" aria-live="polite">
               {saved ? "Enregistré." : dirty ? "Modifications non enregistrées." : ""}
             </span>
-            <button type="button" className="btn btn-primary" disabled={saving || (!dirty && !isNew) || conflict} onClick={() => void save()}>
+            <button type="button" className="btn btn-primary" disabled={saving || !dirty || conflict} onClick={() => void save()}>
               {saving ? "Enregistrement…" : "Enregistrer"}
             </button>
           </div>

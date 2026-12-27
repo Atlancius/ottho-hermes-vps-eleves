@@ -16,7 +16,7 @@
 need_root
 plan_require
 
-usage() { sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { awk 'NR > 1 && (!/^#/ || /shellcheck/) {exit} NR > 1 {sub(/^# ?/, ""); print}' "$0"; }
 
 need_tty() {
   [ -t 0 ] || fail "Cette commande se lance toi-même dans un terminal (saisie masquée) : ssh -t <serveur> sudo ottho-hermes secret …"
@@ -100,6 +100,7 @@ except Exception: print("")')"
     ok "Bot @$bot relié au profil $profile (accès réservé à $users)"
     restart_cell "$cell"
     echo "Ouvre Telegram, écris à @$bot (/start puis un message) : il doit te répondre."
+    echo "Si tu as le cockpit, relance « sudo ottho-hermes cockpit » pour mettre à jour l'alerte de connexion."
     ;;
 
   model)
@@ -112,10 +113,11 @@ except Exception: print("")')"
       var=AI_ROUTER_API_KEY
       info "NEXOS_API_KEY est enregistrée sous AI_ROUTER_API_KEY (nom lu par Hermes 1.0 pour hostinger-router)."
     fi
+    mapfile -t cells < <(plan_get cells | python3 -c 'import json,sys; [print(c["id"]) for c in json.load(sys.stdin)]')
+    [ -z "$only" ] || [[ " ${cells[*]} " == *" $only "* ]] || fail "Cellule inconnue dans le plan : $only (cellules du plan : ${cells[*]}). Rien n'a été modifié."
     ask_hidden "Valeur de $var"
     val="$REPLY_SECRET"; unset REPLY_SECRET
     [ "${#val}" -ge 16 ] || fail "Clé trop courte : rien n'a été modifié."
-    mapfile -t cells < <(plan_get cells | python3 -c 'import json,sys; [print(c["id"]) for c in json.load(sys.stdin)]')
     n=0
     for cell in "${cells[@]}"; do
       [ -n "$only" ] && [ "$cell" != "$only" ] && continue

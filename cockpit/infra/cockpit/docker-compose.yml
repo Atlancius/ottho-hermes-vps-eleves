@@ -24,7 +24,8 @@ services:
       COCKPIT_FEATURES: ${COCKPIT_FEATURES:-}
       COCKPIT_TOTP_ISSUER: ${COCKPIT_TOTP_ISSUER:-Cockpit Hermes}
       COCKPIT_ORG_CHECK_AT: ${COCKPIT_ORG_CHECK_AT:-07:30}
-      COCKPIT_TRUST_PROXY: "1"
+      # Adresses autorisées à annoncer celle du visiteur (X-Forwarded-For) : Traefik seulement.
+      COCKPIT_TRUSTED_PROXIES: ${COCKPIT_TRUSTED_PROXIES:-172.31.20.1}
     volumes:
       - ./data:/data
       # cells.json (obligatoire), lisible par l'uid 10050 seulement.

@@ -35,21 +35,21 @@ export function fmtDate(v: Ts | null | undefined): string {
 
 export function fmtTime(v: Ts | null | undefined): string {
   const ms = toMs(v);
-  return ms === null ? "—" : tf.format(ms);
+  return ms === null ? "?" : tf.format(ms);
 }
 
 export function fmtNum(v: number | null | undefined, digits = 0, suffix = ""): string {
-  if (v === null || v === undefined || !Number.isFinite(v)) return "—";
+  if (v === null || v === undefined || !Number.isFinite(v)) return "?";
   return `${v.toLocaleString("fr-FR", { maximumFractionDigits: digits, minimumFractionDigits: digits })}${suffix}`;
 }
 
 export function fmtMb(v: number | null | undefined): string {
-  if (v === null || v === undefined || !Number.isFinite(v)) return "—";
+  if (v === null || v === undefined || !Number.isFinite(v)) return "?";
   return v >= 1024 ? `${fmtNum(v / 1024, 1)} Go` : `${fmtNum(v)} Mo`;
 }
 
 export function fmtDuration(s: number | null | undefined): string {
-  if (s === null || s === undefined || !Number.isFinite(s)) return "—";
+  if (s === null || s === undefined || !Number.isFinite(s)) return "?";
   const d = Math.floor(s / 86400);
   const h = Math.floor((s % 86400) / 3600);
   const m = Math.floor((s % 3600) / 60);
@@ -72,18 +72,6 @@ export const AGENT_STATE_LABEL: Record<AgentState, string> = {
   error: "En erreur",
   unknown: "État inconnu",
 };
-
-export function agentStateTone(s: AgentState): State {
-  switch (s) {
-    case "working":
-    case "idle":
-      return "ok";
-    case "error":
-      return "error";
-    default:
-      return "unknown";
-  }
-}
 
 export const ROLE_LABEL: Record<AgentRole, string> = {
   maitre: "Maître",
@@ -122,10 +110,14 @@ export function safeNativePath(p: string | null): string {
   return p;
 }
 
-export function hashStr(s: string): number {
-  let h = 0;
-  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
-  return Math.abs(h);
+/** Page à rouvrir après la connexion : une page du cockpit, jamais un autre site (`//hôte`, `/\hôte`, `/<tabulation>/hôte`). */
+export function safeNext(p: string | null, origin = window.location.origin): string {
+  try {
+    const u = new URL(p?.startsWith("/") ? p : "/", origin);
+    return u.origin !== origin || /^\/(\/|login|enroll)/.test(u.pathname) ? "/" : u.pathname + u.search + u.hash;
+  } catch {
+    return "/";
+  }
 }
 
 export function cx(...c: Array<string | false | null | undefined>): string {

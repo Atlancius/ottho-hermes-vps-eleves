@@ -3,7 +3,8 @@
 Usage : python scripts/build-chatgpt-zip.py   ->   dist/ottho-hermes-vps-<version>-chatgpt.zip
 
 Seuls les fichiers suivis par Git entrent dans le zip (jamais un .env, une clé ou un état local).
-Les tests et les manifestes propres à Claude Code et Codex restent dehors : ChatGPT lit plugin.json.
+Les tests, l'intégration continue, les notes de maintenance et les manifestes propres à Claude Code et Codex
+restent dehors : ChatGPT lit plugin.json.
 """
 import json
 import pathlib
@@ -12,8 +13,7 @@ import sys
 import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-# FORMATEUR.md : notes du formateur, jamais distribuées (comme la copie publique).
-EXCLUDE_TOP = {"tests", ".claude-plugin", ".codex-plugin", ".agents", ".gitignore", ".gitattributes", "FORMATEUR.md"}
+EXCLUDE_TOP = {"tests", ".github", ".claude-plugin", ".codex-plugin", ".agents", ".gitignore", ".gitattributes", "FORMATEUR.md"}
 FORBIDDEN = (".env", ".pem", ".key", ".p12")
 
 

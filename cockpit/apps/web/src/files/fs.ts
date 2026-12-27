@@ -6,7 +6,7 @@ import { api, ApiError, qs } from "../api";
 export type Zone = { id: string; label: string; write: boolean; message: string | null };
 export type Entry = { name: string; path: string; dir: boolean; size: number | null; mtime: number | string | null; mime: string | null };
 export type Listing = { zone: string; path: string; entries: Entry[]; write: boolean; message: string | null };
-export type FileContent = { name: string; path: string; mime: string; encoding: "utf8" | "base64"; content: string; size: number | null; sha256: string | null; truncated: boolean };
+export type FileContent = { name: string; path: string; mime: string; encoding: "utf8" | "base64"; content: string; size: number | null; sha256: string | null; truncated: boolean; masked: boolean };
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => !!v && typeof v === "object" && !Array.isArray(v);
@@ -85,12 +85,23 @@ export function normFile(raw: unknown, path: string): FileContent {
     size: num(o.size),
     sha256: str(o.sha256) ?? str(o.sha) ?? null,
     truncated: o.truncated === true,
+    masked: o.masked === true,
   };
 }
 
 export const listDir = async (zone: string, path: string) => normListing(await api<unknown>(`/api/files/list${qs({ zone, path })}`), zone, path);
 export const readFile = async (zone: string, path: string) => normFile(await api<unknown>(`/api/files/read${qs({ zone, path })}`), path);
-export const downloadUrl = (zone: string, path: string) => `/api/files/download${qs({ zone, path })}`;
+
+/** Le serveur contrôle le fichier avant le premier octet : un refus (secret, fichier trop gros…) s'affiche au lieu d'être enregistré. */
+export async function downloadFile(zone: string, path: string): Promise<void> {
+  const { id, name } = await api<{ id: string; name: string }>(`/api/files/download/prepare${qs({ zone, path })}`);
+  const a = document.createElement("a");
+  a.href = `/api/files/download${qs({ zone, path, id })}`;
+  a.download = name;
+  document.body.append(a);
+  a.click();
+  a.remove();
+}
 
 export function isTextual(f: FileContent): boolean {
   if (f.encoding === "utf8") return true;
@@ -114,7 +125,7 @@ export function textOf(f: FileContent): string {
 }
 
 export function fmtBytes(n: number | null | undefined): string {
-  if (n === null || n === undefined || !Number.isFinite(n)) return "—";
+  if (n === null || n === undefined || !Number.isFinite(n)) return "?";
   const u = ["o", "Ko", "Mo", "Go", "To"];
   let v = n;
   let i = 0;

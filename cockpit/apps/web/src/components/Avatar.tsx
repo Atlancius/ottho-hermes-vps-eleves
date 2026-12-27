@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
-import { modelOf, useAppearance, type RobotModel } from "../appearance";
-import { kitSrc, kitSrcSet, type KitRobot } from "../design/kit";
+import { useAppearance, type RobotModel } from "../appearance";
+import { kitSrc, kitSrcSet } from "../design/kit";
 import type { Agent } from "../types";
 import { cellColor } from "../cells";
 import { AGENT_STATE_LABEL, cx } from "../util";
@@ -10,11 +10,6 @@ import { AGENT_STATE_LABEL, cx } from "../util";
 // La couleur de l'anneau reste celle de la cellule (identité).
 
 type AvatarAgent = Pick<Agent, "id" | "role" | "status"> & { cell?: string; live?: Agent["live"]; name?: string };
-
-/** Robot d'un agent hors composant React (instantané du store) ; dans un composant, préférer `useAppearance().modelOf`. */
-export function robotFor(a: Pick<Agent, "id" | "role">): KitRobot {
-  return modelOf(a);
-}
 
 export function agentStateOf(a: Pick<Agent, "status"> & { live?: Agent["live"] }) {
   return a.status === "sleeping" ? "sleeping" : a.live?.state ?? "unknown";

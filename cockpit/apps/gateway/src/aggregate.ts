@@ -26,7 +26,7 @@ export async function loadOrg(): Promise<{ org: Org | null; sha256: string | nul
 
 export async function sessionsOf(cellId: CellId, profile: string, limit = 20) {
   const r = await cellApiCached<{ sessions: NativeSession[] }>(cellId, `/api/sessions?profile=${encodeURIComponent(profile)}&limit=${limit}`, 10_000);
-  if (!r.ok || !r.data) return null;
+  if (!r.ok || !Array.isArray(r.data?.sessions)) return null;
   return r.data.sessions.map((s) => ({
     id: s.id, source: s.source ?? "inconnu", title: s.title ?? s.display_name ?? null,
     lastActivityAt: sec(s.last_activity_at) ?? sec(s.ended_at) ?? sec(s.started_at),

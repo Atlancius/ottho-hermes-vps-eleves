@@ -20,7 +20,7 @@ def filled(value):
     if not isinstance(value, str):
         return False
     v = value.strip()
-    return bool(v) and v.lower() not in PLACEHOLDERS and "<" not in v and ">" not in v
+    return bool(v) and v.lower() not in PLACEHOLDERS and not re.search(r"<[^\s<>][^<>]*>", v)
 
 
 def check(plan, now=None):

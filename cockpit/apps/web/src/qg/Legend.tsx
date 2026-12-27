@@ -42,7 +42,7 @@ function QgLegendBody({ zones, freshness, counts, demo, effects, live }: { zones
             <span className="qg-swatch" style={{ background: STATE_TONE[s] }} aria-hidden="true" />
             <span>
               <strong>{AGENT_STATE_LABEL[s]}</strong> <span className="muted">({counts[s]})</span>
-              <span className="qg-legend-hint"> — {STATE_HINT[s]}</span>
+              <span className="qg-legend-hint"> : {STATE_HINT[s]}</span>
             </span>
           </li>
         ))}
@@ -61,14 +61,14 @@ function QgLegendBody({ zones, freshness, counts, demo, effects, live }: { zones
             <label className="qg-toggle">
               <input type="checkbox" checked={demo.checked} disabled={demo.disabled} onChange={(e) => demo.onChange(e.target.checked)} />
               Simuler l'activité
-              {demo.hint && <span className="qg-legend-hint"> — {demo.hint}</span>}
+              {demo.hint && <span className="qg-legend-hint"> : {demo.hint}</span>}
             </label>
           )}
           {effects && (
             <label className="qg-toggle">
               <input type="checkbox" checked={effects.checked} disabled={effects.disabled} onChange={(e) => effects.onChange(e.target.checked)} />
               Effets visuels
-              {effects.hint && <span className="qg-legend-hint"> — {effects.hint}</span>}
+              {effects.hint && <span className="qg-legend-hint"> : {effects.hint}</span>}
             </label>
           )}
         </div>

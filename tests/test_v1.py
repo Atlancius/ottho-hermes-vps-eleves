@@ -9,6 +9,11 @@ sys.path.insert(0, os.path.join(ROOT, "kit", "lib"))
 import cockpit_cells  # noqa: E402
 
 
+def read(*parts):
+    with open(os.path.join(ROOT, *parts), encoding="utf-8") as fh:
+        return fh.read()
+
+
 def load_step(name):
     spec = importlib.util.spec_from_file_location(name, os.path.join(ROOT, "kit", "steps", f"{name}.py"))
     mod = importlib.util.module_from_spec(spec)
@@ -67,14 +72,14 @@ class DetectionHostinger(unittest.TestCase):
 class Installation(unittest.TestCase):
     def test_install_kit_accepte_un_clone_sans_bit_x(self):
         # Plugin cloné sous Linux ou macOS : kit/bin/ottho-hermes peut arriver sans bit d'exécution.
-        src = open(os.path.join(ROOT, "kit", "steps", "install-kit.sh"), encoding="utf-8").read()
+        src = read("kit", "steps", "install-kit.sh")
         self.assertIn('[ -f "$SRC/kit/bin/ottho-hermes" ]', src)
         self.assertNotIn('[ -x "$SRC/kit/bin/ottho-hermes" ]', src)
 
     def test_entree_hostinger_precedee_du_remappage_uid(self):
-        compose = open(os.path.join(ROOT, "kit", "templates", "cell", "compose.hostinger.yml"), encoding="utf-8").read()
+        compose = read("kit", "templates", "cell", "compose.hostinger.yml")
         self.assertIn("entrypoint: [/usr/local/sbin/ottho-uid-first, @@BASE_ENTRYPOINT@@]", compose)
-        docker = open(os.path.join(ROOT, "kit", "templates", "cell", "Dockerfile"), encoding="utf-8").read()
+        docker = read("kit", "templates", "cell", "Dockerfile")
         self.assertIn("COPY ottho-uid-first.sh /usr/local/sbin/ottho-uid-first", docker)
 
 

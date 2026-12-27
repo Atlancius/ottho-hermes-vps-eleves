@@ -11,7 +11,8 @@ const Env = z.object({
   COCKPIT_NATIVE_ORIGIN: z.string().default(""),
   COCKPIT_CELLS_FILE: z.string().default("/run/secrets/cells.json"),
   COCKPIT_HOSTD_SOCKET: z.string().default("/run/cockpit-hostd/hostd.sock"),
-  COCKPIT_TRUST_PROXY: z.enum(["0", "1"]).default("1"),
+  /** Adresses ou réseaux de Traefik, séparés par des virgules : seuls à pouvoir annoncer X-Forwarded-For. */
+  COCKPIT_TRUSTED_PROXIES: z.string().default(""),
   /** Coupe-circuit des notifications Telegram (instances de test). */
   COCKPIT_NOTIFY: z.enum(["0", "1"]).default("1"),
   /** Liste de fonctions activées, séparées par des virgules (voir features.ts). Vide ou absente : défaut. */

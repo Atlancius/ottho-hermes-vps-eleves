@@ -692,6 +692,20 @@
   white-space: pre-wrap;
   font-size: 12.5px;
 }
+.chat-plan {
+  white-space: pre-line;
+}
+.chat-jobs {
+  display: grid;
+  gap: 8px;
+  max-height: 320px;
+  overflow: auto;
+  margin: 0;
+  padding-left: 1.6em;
+}
+.chat-jobs .chat-plan {
+  display: block;
+}
 .chat-link {
   display: flex;
   align-items: center;
